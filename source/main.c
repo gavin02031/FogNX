@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <sys/stat.h>
 #include "lab.h"
+#include "engine_input.h"
 #ifdef FOG_GPU
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
@@ -56,7 +57,7 @@ static const uint64_t nx_buttons[FOG_BUTTON_COUNT]={
  HidNpadButton_B,HidNpadButton_A,HidNpadButton_Y,HidNpadButton_X,HidNpadButton_L,HidNpadButton_R,HidNpadButton_ZL,HidNpadButton_ZR,HidNpadButton_Minus,HidNpadButton_Plus,HidNpadButton_StickL,HidNpadButton_StickR,HidNpadButton_Up,HidNpadButton_Down,HidNpadButton_Left,HidNpadButton_Right};
 int main(void){
  mkdir("sdmc:/switch/FogNX",0777);FILE *log=fopen(LOG_PATH,"w");
- if(log){fprintf(log,"FogNX 0.3.1\nengine=not_integrated\nnetwork=disabled\n");fflush(log);}
+ if(log){fprintf(log,"FogNX 0.4.0\nengine=not_integrated\ninput_abi=1\nnetwork=disabled\n");fflush(log);}
  Display d={0};if(!display_open(&d,log)){display_close(&d);if(log)fclose(log);return 1;}
  padConfigureInput(1,HidNpadStyleSet_NpadStandard);PadState pad;padInitializeDefault(&pad);
  FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;
@@ -69,9 +70,10 @@ int main(void){
  FogRawPad raw={.lx=l.x,.ly=l.y,.rx=r.x,.ry=r.y,.connected=padIsConnected(&pad)};
  for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)if(held&nx_buttons[i])raw.buttons|=1u<<i;
  fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;fog_lab_step(&lab,&gp,dt);
+ FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
  if(!draw_frame(&d,&lab,&gp)){ok=false;break;}
  frames++;report_frames++;
- if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected);fflush(log);report=now;report_frames=0;}
+ if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d input_sequence=%u input_held=0x%04x\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected,engine_input.sequence,engine_input.held);fflush(log);report=now;report_frames=0;}
  }
  display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\n",ok?"normal":"draw_failed",frames,lab.seen);fclose(log);}return ok?0:1;
 }

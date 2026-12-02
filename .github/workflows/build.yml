@@ -8,6 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Isource source/input.c source/lab.c tests/lab_test.c -lm -o /tmp/fognx-test && /tmp/fognx-test
+      - run: cc -std=c11 -Wall -Wextra -Werror -Isource source/engine_input.c tests/engine_input_test.c -lm -o /tmp/fognx-engine-input && /tmp/fognx-engine-input
   switch-build:
     runs-on: ubuntu-latest
     container: devkitpro/devkita64:latest

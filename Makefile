@@ -15,7 +15,7 @@ endif
 SOURCES := source
 APP_TITLE := $(TARGET)
 APP_AUTHOR := FogNX contributors
-APP_VERSION := 0.3.1
+APP_VERSION := 0.4.0
 ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS := -g -Wall -Wextra -O2 -ffunction-sections $(ARCH) $(DEFINES) $(INCLUDE)
 LDFLAGS = -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)

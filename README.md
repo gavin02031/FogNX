@@ -1,4 +1,4 @@
-# FogNX v0.3.1 — native Horizon runtime lab
+# FogNX v0.4.0 — native Horizon runtime lab
 
 Experimental independent homebrew for a possible authorized DBD Mobile Revived port. No game engine, assets, login or multiplayer code is included. Not playable.
 
@@ -14,3 +14,10 @@ Upstream: https://playdbd.com/ ; https://github.com/danfromtico/dawn-switch ; ht
 
 ## v0.3.1
 Both display paths share labeled controller diagnostics, restored button names and expanded host tests for disconnect, invalid deadzone and drift. The software and accelerated builds are separate NROs.
+
+## v0.4.0
+- Native, versioned engine input packet with explicit standard-gamepad ordering, edge events, monotonic frame sequence and bounded frame delta.
+- Standalone WebGPU capability test: open `tools/webgpu-probe/index.html` through localhost or HTTPS (no game files needed). Tests adapter, device, WGSL compute/readback, texture render/readback and presentation. The report is local and copyable; it does not contact revival servers.
+- Native logs distinguish input interface readiness from game engine readiness. No engine is present.
+- CI adds regression tests for the engine input contract.
+See docs/webgpu-bringup.md for the separate native Dawn/NVK hardware gate.
