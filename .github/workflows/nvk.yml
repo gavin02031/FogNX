@@ -2,7 +2,7 @@ name: FogNX native NVK
 on:
   push:
     branches: [main]
-    paths: ['native/nvk-probe/**', 'scripts/fetch-nvk.sh', 'scripts/verify-nro.py', '.github/workflows/nvk.yml']
+    paths: ['native/nvk-probe/**', 'scripts/fetch-nvk.sh', 'scripts/build-switch-zstd.sh', 'scripts/verify-nro.py', '.github/workflows/nvk.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,12 +17,25 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils python3 glslang-tools
-          dkp-pacman -S --needed --noconfirm switch-dev switch-zlib switch-zstd
+          dkp-pacman -S --needed --noconfirm switch-dev switch-zlib
           test -f "$DEVKITPRO/cmake/Switch.cmake"
           test -f "$DEVKITPRO/libnx/include/switch.h"
           test -x "$DEVKITPRO/tools/bin/elf2nro"
           test -x "$DEVKITPRO/tools/bin/nacptool"
           glslangValidator --version
+      - name: Provide target zstd static library
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$DEVKITPRO/portlibs/switch"
+          if test -s "$prefix/lib/libzstd.a"; then
+            echo "Using installed target zstd"
+          elif dkp-pacman -Si switch-libzstd >/dev/null 2>&1; then
+            dkp-pacman -S --needed --noconfirm switch-libzstd
+          else
+            bash scripts/build-switch-zstd.sh
+          fi
+          test -s "$prefix/lib/libzstd.a"
       - name: Fetch verified driver package
         shell: bash
         run: bash scripts/fetch-nvk.sh "$GITHUB_WORKSPACE/nvk-sdk"
