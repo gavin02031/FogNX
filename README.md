@@ -1,4 +1,4 @@
-# FogNX v0.3.0 — native Horizon runtime lab
+# FogNX v0.3.1 — native Horizon runtime lab
 
 Experimental independent homebrew for a possible authorized DBD Mobile Revived port. No game engine, assets, login or multiplayer code is included. Not playable.
 
@@ -11,3 +11,6 @@ Copy either NRO into /switch/FogNX/ on the SD card; launch using the homebrew me
 Reproduce a real WebGPU clear/present test on Switch with Dawn/Mesa, then obtain an authorized game engine or supported SDK. Do not redistribute game assets or proprietary code. Frame timing in this lab is not a game FPS estimate.
 
 Upstream: https://playdbd.com/ ; https://github.com/danfromtico/dawn-switch ; https://github.com/switchbrew/switch-examples/tree/master/graphics/sdl2/sdl2-simple .
+
+## v0.3.1
+Both display paths share labeled controller diagnostics, restored button names and expanded host tests for disconnect, invalid deadzone and drift. The software and accelerated builds are separate NROs.

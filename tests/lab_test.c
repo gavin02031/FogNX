@@ -12,6 +12,9 @@ int main(void){
  fog_map_pad(&p,p.buttons,.15f,&g);assert(g.pressed==0);
  p.buttons=0;fog_map_pad(&p,1u<<i,.15f,&g);assert(g.released==1u<<i);
  }
+ p.lx=1000;p.ly=-1000;fog_map_pad(&p,0,.15f,&g);assert(g.axes[0]==0 && g.axes[1]==0);
+ p.connected=false;p.buttons=1;fog_map_pad(&p,1,.15f,&g);assert(!g.connected && g.released==1 && g.axes[0]==0 && g.buttons[0]==0);
+ p.connected=true;p.buttons=0;p.lx=5000;p.ly=0;fog_map_pad(&p,0,NAN,&g);assert(isfinite(g.axes[0]));
  p.lx=32767;p.ly=32767;fog_map_pad(&p,0,.15f,&g);assert(fabsf(g.axes[0]-.70710678f)<.0001f);
  FogLab l;fog_lab_init(&l);fog_lab_step(&l,&g,.05f);assert(l.x>640 && l.y<345);
  g.pressed=1u<<FOG_X;fog_lab_step(&l,&g,0);assert(l.killer);
