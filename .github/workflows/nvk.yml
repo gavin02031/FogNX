@@ -41,3 +41,32 @@ jobs:
           name: FogNX-NVK-hardware-probe
           path: artifact/
           if-no-files-found: error
+
+  publish-nvk:
+    if: github.ref == 'refs/heads/main'
+    needs: nvk-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FogNX-NVK-hardware-probe
+          path: package
+      - name: Verify packaged NRO and attribution
+        run: |
+          python3 scripts/verify-nro.py package/switch/FogNX/FogNX-NVK.nro
+          test -s package/NVK-NOTICE.md
+          test -s package/FogNX-NVK-source-url.txt
+          (cd package && sha256sum -c SHA256SUMS.txt && zip -r ../FogNX-NVK.zip .)
+      - name: Publish native GPU hardware test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="nvk-test-${GITHUB_SHA}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" FogNX-NVK.zip --clobber
+          else
+            gh release create "$tag" FogNX-NVK.zip --target "$GITHUB_SHA" --prerelease --title "FogNX NVK hardware test ${GITHUB_SHA:0:7}" --notes "Compiled experimental Vulkan transfer and compute probe. NRO structure and package checksum verified in CI; physical Switch execution not verified. Full application homebrew recommended. No game engine or assets."
+          fi

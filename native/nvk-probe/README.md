@@ -22,3 +22,6 @@ Upstream release: https://github.com/jhuz0/nvk-switch/releases/tag/nvk-switch-me
 
 ## Compute gate (0.6.0)
 Install host glslangValidator (Ubuntu package glslang-tools). CMake embeds compiled SPIR-V. Transfer runs first; only on PASS does compute create its storage buffer, descriptor set and pipeline, then dispatch 16 groups of 64 invocations. Every output is compared with i*3+7. Require TRANSFER=PASS and COMPUTE=PASS in the device log. This is Vulkan compute, not Dawn/WebGPU or gameplay.
+
+## Direct download
+Successful native NVK builds now publish a separate commit-specific prerelease ZIP on https://github.com/gavin02031/FogNX/releases, including the NRO, upstream attribution, source URL and SHA256SUMS.txt. The release job revalidates the NRO and checksum before publishing. A release indicates compilation, not a hardware PASS. The host nacptool and elf2nro lookup explicitly bypasses the cross-compilation sysroot.
