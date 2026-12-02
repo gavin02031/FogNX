@@ -57,7 +57,7 @@ static const uint64_t nx_buttons[FOG_BUTTON_COUNT]={
  HidNpadButton_B,HidNpadButton_A,HidNpadButton_Y,HidNpadButton_X,HidNpadButton_L,HidNpadButton_R,HidNpadButton_ZL,HidNpadButton_ZR,HidNpadButton_Minus,HidNpadButton_Plus,HidNpadButton_StickL,HidNpadButton_StickR,HidNpadButton_Up,HidNpadButton_Down,HidNpadButton_Left,HidNpadButton_Right};
 int main(void){
  mkdir("sdmc:/switch/FogNX",0777);FILE *log=fopen(LOG_PATH,"w");
- if(log){fprintf(log,"FogNX 0.4.0\nengine=not_integrated\ninput_abi=1\nnetwork=disabled\n");fflush(log);}
+ if(log){fprintf(log,"FogNX 0.5.0\nengine=not_integrated\ninput_abi=1\nnetwork=disabled\n");fflush(log);}
  Display d={0};if(!display_open(&d,log)){display_close(&d);if(log)fclose(log);return 1;}
  padConfigureInput(1,HidNpadStyleSet_NpadStandard);PadState pad;padInitializeDefault(&pad);
  FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;

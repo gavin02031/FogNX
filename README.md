@@ -1,4 +1,4 @@
-# FogNX v0.4.0 — native Horizon runtime lab
+# FogNX v0.5.0 — native Horizon runtime lab
 
 Experimental independent homebrew for a possible authorized DBD Mobile Revived port. No game engine, assets, login or multiplayer code is included. Not playable.
 
@@ -21,3 +21,8 @@ Both display paths share labeled controller diagnostics, restored button names a
 - Native logs distinguish input interface readiness from game engine readiness. No engine is present.
 - CI adds regression tests for the engine input contract.
 See docs/webgpu-bringup.md for the separate native Dawn/NVK hardware gate.
+
+## v0.5.0 — native NVK execution
+`native/nvk-probe` is a separate, opt-in Horizon Vulkan test. It requests a physical device and transfer queue, fills a mapped buffer on the GPU, waits for a fence, invalidates noncoherent memory and verifies all 1024 words. It logs GPU and driver properties and failure stages. This is actual native Vulkan work, not WebGPU or game rendering. The test requires an externally built compatible Switch NVK package; neither the package nor a compiled NRO is included.
+Build and hardware instructions: [native NVK probe](native/nvk-probe/README.md).
+The stock CPU/SDL builds remain independent; a Makefile include/dependency expansion fix is included.

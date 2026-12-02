@@ -9,3 +9,6 @@ The public revival browser requires WebGPU: https://playdbd.com/. Its private cl
 5. Game integration: adapt our versioned standard-gamepad packet to the documented client interface, then exercise offline gameplay and supported multiplayer.
 
 No native Dawn dependency, verified hardware WebGPU result, proprietary engine code or server integration is present in v0.4.0.
+
+## Native execution gate v0.5.0
+The new native/nvk-probe target performs a transfer/readback test using the static ICD bootstrap. Require a hardware PASS before adding WSI and shader pipelines. The published upstream Dawn build plan describes a separate standalone clear NRO and identifies missing public sample source; it does not prove our Dawn renderer runs. See https://github.com/HayatoG/switch-nvk/blob/master/PLAN_DAWN_VULKAN.md .

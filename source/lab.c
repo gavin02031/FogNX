@@ -31,7 +31,7 @@ void fog_lab_draw(const FogLab *s,const FogGamepad *g,FogRect r,void *c){
  r(c,0,0,FOG_W,FOG_H,rgb(15,19,23));
  r(c,0,0,FOG_W,92,rgb(24,30,36));
  label(r,c,32,25,3,s->killer?"KILLER":"SURVIVOR",accent);
- label(r,c,440,25,3,"FOGNX 0.4.0",ink);
+ label(r,c,440,25,3,"FOGNX 0.5.0",ink);
  label(r,c,810,25,2,g->connected?"PAD CONNECTED":"NO CONTROLLER",ink);
  label(r,c,32,61,2,"DEADZONE",ink);
  r(c,180,58,(int)(s->deadzone*500)+1,16,accent);
