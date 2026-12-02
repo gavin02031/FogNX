@@ -17,7 +17,12 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils python3 glslang-tools
-          dkp-pacman -S --needed --noconfirm switch-zlib switch-zstd
+          dkp-pacman -S --needed --noconfirm switch-dev switch-zlib switch-zstd
+          test -f "$DEVKITPRO/cmake/Switch.cmake"
+          test -f "$DEVKITPRO/libnx/include/switch.h"
+          test -x "$DEVKITPRO/tools/bin/elf2nro"
+          test -x "$DEVKITPRO/tools/bin/nacptool"
+          glslangValidator --version
       - name: Fetch verified driver package
         shell: bash
         run: bash scripts/fetch-nvk.sh "$GITHUB_WORKSPACE/nvk-sdk"
