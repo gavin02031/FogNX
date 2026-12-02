@@ -16,7 +16,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils python3
+          apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils python3 glslang-tools
           dkp-pacman -S --needed --noconfirm switch-zlib switch-zstd
       - name: Fetch verified driver package
         shell: bash

@@ -8,7 +8,13 @@ set(NVK_PROFILE "prebuilt" CACHE STRING "prebuilt or shim")
 if(NOT EXISTS "${NVK_ROOT}/lib/libvulkan.a" OR NOT EXISTS "${NVK_ROOT}/include/vulkan/vulkan.h")
   message(FATAL_ERROR "Provide NVK_ROOT containing lib/libvulkan.a and include/vulkan/vulkan.h")
 endif()
-add_executable(FogNX-NVK main.c)
+find_program(GLSLANG glslangValidator REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+set(COMPUTE_HEADER "${CMAKE_CURRENT_BINARY_DIR}/fog_compute_spv.h")
+add_custom_command(OUTPUT "${COMPUTE_HEADER}"
+  COMMAND "${GLSLANG}" -V --target-env vulkan1.0 --vn fog_compute_spv -o "${COMPUTE_HEADER}" "${CMAKE_CURRENT_SOURCE_DIR}/compute.comp"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/compute.comp" VERBATIM)
+add_executable(FogNX-NVK main.c "${COMPUTE_HEADER}")
+target_include_directories(FogNX-NVK PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 set_target_properties(FogNX-NVK PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_features(FogNX-NVK PRIVATE c_std_11)
 target_compile_definitions(FogNX-NVK PRIVATE __SWITCH__ NX)
@@ -27,7 +33,7 @@ find_program(ELF2NRO elf2nro HINTS "$ENV{DEVKITPRO}/tools/bin" REQUIRED)
 set(NACP "${CMAKE_CURRENT_BINARY_DIR}/FogNX-NVK.nacp")
 set(NRO "${CMAKE_CURRENT_BINARY_DIR}/FogNX-NVK.nro")
 add_custom_command(OUTPUT "${NACP}"
-  COMMAND "${NACPTOOL}" --create "FogNX NVK probe" "FogNX contributors" "0.5.1" "${NACP}"
+  COMMAND "${NACPTOOL}" --create "FogNX NVK probe" "FogNX contributors" "0.6.0" "${NACP}"
   DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" VERBATIM)
 add_custom_command(OUTPUT "${NRO}"
   COMMAND "${ELF2NRO}" "$<TARGET_FILE:FogNX-NVK>" "${NRO}" "--nacp=${NACP}"

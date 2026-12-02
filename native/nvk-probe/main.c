@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include "fog_compute_spv.h"
 
 extern VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInstance,const char *);
 #define WORDS 1024u
@@ -12,10 +13,19 @@ extern VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInst
 #define I(name) PFN_vk##name name=(PFN_vk##name)vk_icdGetInstanceProcAddr(instance,"vk" #name); if(!name){fprintf(log,"missing=vk%s\n",#name);goto cleanup;}
 #define D(name) PFN_vk##name name=(PFN_vk##name)GetDeviceProcAddr(device,"vk" #name); if(!name){fprintf(log,"missing=vk%s\n",#name);goto cleanup;}
 #define CHECK(expr) do{VkResult result_=(expr);fprintf(log,"%s=%d\n",#expr,(int)result_);fflush(log);if(result_!=VK_SUCCESS)goto cleanup;}while(0)
-static bool test(FILE *log){
+static bool test(FILE *log,bool compute){
+ fprintf(log,"stage=%s\n",compute?"compute":"transfer");fflush(log);
  VkInstance instance=VK_NULL_HANDLE; VkDevice device=VK_NULL_HANDLE;
  VkBuffer buffer=VK_NULL_HANDLE;VkDeviceMemory memory=VK_NULL_HANDLE;
  VkCommandPool pool=VK_NULL_HANDLE;VkFence fence=VK_NULL_HANDLE;
+ VkShaderModule shader=VK_NULL_HANDLE;VkDescriptorSetLayout layout=VK_NULL_HANDLE;
+ VkPipelineLayout pipeline_layout=VK_NULL_HANDLE;VkPipeline pipeline=VK_NULL_HANDLE;
+ VkDescriptorPool descriptors=VK_NULL_HANDLE;
+ PFN_vkDestroyShaderModule destroy_shader=NULL;
+ PFN_vkDestroyDescriptorSetLayout destroy_layout=NULL;
+ PFN_vkDestroyPipelineLayout destroy_pipeline_layout=NULL;
+ PFN_vkDestroyPipeline destroy_pipeline=NULL;
+ PFN_vkDestroyDescriptorPool destroy_descriptors=NULL;
  void *mapped=NULL;VkPhysicalDevice *physical=NULL;VkQueueFamilyProperties *families=NULL;
  bool ok=false,submitted=false,completed=false;
  PFN_vkDestroyInstance destroy_instance=NULL;PFN_vkDestroyDevice destroy_device=NULL;
@@ -44,10 +54,10 @@ static bool test(FILE *log){
   if(!n||n>128)continue;
   families=calloc(n,sizeof(*families));if(!families)goto cleanup;
   GetPhysicalDeviceQueueFamilyProperties(physical[i],&n,families);
-  for(uint32_t j=0;j<n;j++)if(families[j].queueCount&&(families[j].queueFlags&(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_COMPUTE_BIT|VK_QUEUE_TRANSFER_BIT))){gpu=physical[i];family=j;break;}
+  for(uint32_t j=0;j<n;j++)if(families[j].queueCount&&(families[j].queueFlags&(compute?VK_QUEUE_COMPUTE_BIT:(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_COMPUTE_BIT|VK_QUEUE_TRANSFER_BIT)))){gpu=physical[i];family=j;break;}
   free(families);families=NULL;
  }
- if(!gpu){fprintf(log,"no_nvidia_hardware_transfer_queue\n");goto cleanup;}
+ if(!gpu){fprintf(log,"no_nvidia_hardware_compatible_queue\n");goto cleanup;}
  fprintf(log,"selected=%s driver=%u queue=%u\n",props.deviceName,props.driverVersion,family);
  float priority=1.f;VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
  VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi};
@@ -65,7 +75,7 @@ static bool test(FILE *log){
  D(AllocateCommandBuffers) D(BeginCommandBuffer) D(CmdFillBuffer) D(CmdPipelineBarrier)
  D(EndCommandBuffer) D(CreateFence) D(QueueSubmit) D(WaitForFences)
  VkQueue queue;GetDeviceQueue(device,family,0,&queue);
- VkBufferCreateInfo bi={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=WORDS*sizeof(uint32_t),.usage=VK_BUFFER_USAGE_TRANSFER_DST_BIT,.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
+ VkBufferCreateInfo bi={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=WORDS*sizeof(uint32_t),.usage=VK_BUFFER_USAGE_TRANSFER_DST_BIT|(compute?VK_BUFFER_USAGE_STORAGE_BUFFER_BIT:0),.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
  CHECK(CreateBuffer(device,&bi,NULL,&buffer));
  VkMemoryRequirements req;GetBufferMemoryRequirements(device,buffer,&req);
  VkPhysicalDeviceMemoryProperties mp;GetPhysicalDeviceMemoryProperties(gpu,&mp);
@@ -88,9 +98,39 @@ static bool test(FILE *log){
  VkCommandBuffer cmd;CHECK(AllocateCommandBuffers(device,&ca,&cmd));
  VkCommandBufferBeginInfo begin={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
  CHECK(BeginCommandBuffer(cmd,&begin));
- CmdFillBuffer(cmd,buffer,0,WORDS*sizeof(uint32_t),PATTERN);
- VkBufferMemoryBarrier barrier={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT,.dstAccessMask=VK_ACCESS_HOST_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=buffer,.offset=0,.size=VK_WHOLE_SIZE};
- CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,0,NULL,1,&barrier,0,NULL);
+ if(compute){
+  destroy_shader=(PFN_vkDestroyShaderModule)GetDeviceProcAddr(device,"vkDestroyShaderModule");
+  destroy_layout=(PFN_vkDestroyDescriptorSetLayout)GetDeviceProcAddr(device,"vkDestroyDescriptorSetLayout");
+  destroy_pipeline_layout=(PFN_vkDestroyPipelineLayout)GetDeviceProcAddr(device,"vkDestroyPipelineLayout");
+  destroy_pipeline=(PFN_vkDestroyPipeline)GetDeviceProcAddr(device,"vkDestroyPipeline");
+  destroy_descriptors=(PFN_vkDestroyDescriptorPool)GetDeviceProcAddr(device,"vkDestroyDescriptorPool");
+  if(!destroy_shader||!destroy_layout||!destroy_pipeline_layout||!destroy_pipeline||!destroy_descriptors){fprintf(log,"compute_cleanup_functions_missing\n");goto cleanup;}
+  D(CreateShaderModule) D(CreateDescriptorSetLayout) D(CreatePipelineLayout) D(CreateComputePipelines)
+  D(CreateDescriptorPool) D(AllocateDescriptorSets) D(UpdateDescriptorSets)
+  D(CmdBindPipeline) D(CmdBindDescriptorSets) D(CmdDispatch)
+  VkShaderModuleCreateInfo sm={.sType=VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,.codeSize=sizeof(fog_compute_spv),.pCode=fog_compute_spv};
+  CHECK(CreateShaderModule(device,&sm,NULL,&shader));
+  VkDescriptorSetLayoutBinding binding={.binding=0,.descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.descriptorCount=1,.stageFlags=VK_SHADER_STAGE_COMPUTE_BIT};
+  VkDescriptorSetLayoutCreateInfo li={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,.bindingCount=1,.pBindings=&binding};
+  CHECK(CreateDescriptorSetLayout(device,&li,NULL,&layout));
+  VkPipelineLayoutCreateInfo pli={.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,.setLayoutCount=1,.pSetLayouts=&layout};
+  CHECK(CreatePipelineLayout(device,&pli,NULL,&pipeline_layout));
+  VkComputePipelineCreateInfo pci={.sType=VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,.stage={.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,.stage=VK_SHADER_STAGE_COMPUTE_BIT,.module=shader,.pName="main"},.layout=pipeline_layout};
+  CHECK(CreateComputePipelines(device,VK_NULL_HANDLE,1,&pci,NULL,&pipeline));
+  VkDescriptorPoolSize ps={.type=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.descriptorCount=1};
+  VkDescriptorPoolCreateInfo dpi={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,.maxSets=1,.poolSizeCount=1,.pPoolSizes=&ps};
+  CHECK(CreateDescriptorPool(device,&dpi,NULL,&descriptors));
+  VkDescriptorSetAllocateInfo dsa={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,.descriptorPool=descriptors,.descriptorSetCount=1,.pSetLayouts=&layout};
+  VkDescriptorSet set;CHECK(AllocateDescriptorSets(device,&dsa,&set));
+  VkDescriptorBufferInfo db={.buffer=buffer,.offset=0,.range=WORDS*sizeof(uint32_t)};
+  VkWriteDescriptorSet write={.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstSet=set,.dstBinding=0,.descriptorCount=1,.descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.pBufferInfo=&db};
+  UpdateDescriptorSets(device,1,&write,0,NULL);
+  CmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline);
+  CmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline_layout,0,1,&set,0,NULL);
+  CmdDispatch(cmd,WORDS/64,1,1);
+ }else CmdFillBuffer(cmd,buffer,0,WORDS*sizeof(uint32_t),PATTERN);
+ VkBufferMemoryBarrier barrier={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=compute?VK_ACCESS_SHADER_WRITE_BIT:VK_ACCESS_TRANSFER_WRITE_BIT,.dstAccessMask=VK_ACCESS_HOST_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=buffer,.offset=0,.size=VK_WHOLE_SIZE};
+ CmdPipelineBarrier(cmd,compute?VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT:VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,0,NULL,1,&barrier,0,NULL);
  CHECK(EndCommandBuffer(cmd));
  VkFenceCreateInfo fi={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};CHECK(CreateFence(device,&fi,NULL,&fence));
  VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmd};
@@ -100,7 +140,7 @@ static bool test(FILE *log){
  if(waited!=VK_SUCCESS)goto cleanup;
  completed=true;
  if(!coherent)CHECK(InvalidateMappedMemoryRanges(device,1,&mr));
- for(unsigned i=0;i<WORDS;i++)if(((const uint32_t*)mapped)[i]!=PATTERN){fprintf(log,"mismatch=%u got=0x%08x\n",i,((const uint32_t*)mapped)[i]);goto cleanup;}
+ for(unsigned i=0;i<WORDS;i++){uint32_t expected=compute?i*3u+7u:PATTERN;if(((const uint32_t*)mapped)[i]!=expected){fprintf(log,"mismatch=%u got=0x%08x expected=0x%08x\n",i,((const uint32_t*)mapped)[i],expected);goto cleanup;}}
  fprintf(log,"verified_words=%u coherent=%d\n",WORDS,coherent);ok=true;
 cleanup:
  free(families);free(physical);
@@ -110,6 +150,11 @@ cleanup:
  if(mapped&&unmap)unmap(device,memory);
  if(fence&&destroy_fence)destroy_fence(device,fence,NULL);
  if(pool&&destroy_pool)destroy_pool(device,pool,NULL);
+ if(descriptors&&destroy_descriptors)destroy_descriptors(device,descriptors,NULL);
+ if(pipeline&&destroy_pipeline)destroy_pipeline(device,pipeline,NULL);
+ if(pipeline_layout&&destroy_pipeline_layout)destroy_pipeline_layout(device,pipeline_layout,NULL);
+ if(layout&&destroy_layout)destroy_layout(device,layout,NULL);
+ if(shader&&destroy_shader)destroy_shader(device,shader,NULL);
  if(buffer&&destroy_buffer)destroy_buffer(device,buffer,NULL);
  if(memory&&free_memory)free_memory(device,memory,NULL);
  if(device&&destroy_device)destroy_device(device,NULL);
@@ -118,13 +163,16 @@ cleanup:
 }
 int main(void){
  mkdir("sdmc:/switch/FogNX",0777);consoleInit(NULL);
- FILE *log=fopen("sdmc:/switch/FogNX/nvk-transfer.txt","w");
+ FILE *log=fopen("sdmc:/switch/FogNX/nvk-execution.txt","w");
  if(!log){printf("Cannot open SD log. No GPU work attempted.\n");}
  else{
- printf("FogNX 0.5.1: native Vulkan transfer test\n");
- consoleUpdate(NULL);fprintf(log,"probe=nvk_transfer_v1\n");fflush(log);
- bool ok=test(log);fprintf(log,"RESULT=%s\n",ok?"PASS":"FAIL");fclose(log);
- printf("%s\nSee /switch/FogNX/nvk-transfer.txt\n",ok?"GPU transfer readback passed":"GPU transfer test failed");
+ printf("FogNX 0.6.0: native Vulkan transfer and compute test\n");
+ consoleUpdate(NULL);fprintf(log,"probe=nvk_execution_v2\n");fflush(log);
+ bool transfer=test(log,false);
+ fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL");fflush(log);
+ bool compute=transfer&&test(log,true);
+ fprintf(log,"COMPUTE=%s\nRESULT=%s\n",transfer?(compute?"PASS":"FAIL"):"SKIPPED",compute?"PASS":"FAIL");fclose(log);
+ printf("%s\nSee /switch/FogNX/nvk-execution.txt\n",compute?"GPU transfer and compute passed":"GPU execution test failed");
  }
  printf("Press PLUS to exit.\n");PadState pad;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&pad);
  while(appletMainLoop()){padUpdate(&pad);if(padGetButtonsDown(&pad)&HidNpadButton_Plus)break;consoleUpdate(NULL);}

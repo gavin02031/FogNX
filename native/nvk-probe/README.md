@@ -16,6 +16,9 @@ cmake --build build-nvk
 The alternative shim profile is for a compatible locally built HayatoG/switch-nvk archive with expat and libc wraps; it is not exercised in the prebuilt workflow.
 
 ## Hardware
-Copy build-nvk/FogNX-NVK.nro to /switch/FogNX and launch through full application homebrew. Experimental driver hangs are possible. Inspect /switch/FogNX/nvk-transfer.txt. PASS requires selected NVIDIA GPU, successful fence and verified_words=1024. Fence timeout can require reboot if the driver cannot drain. This is not WebGPU, shader rendering or gameplay.
+Copy build-nvk/FogNX-NVK.nro to /switch/FogNX and launch through full application homebrew. Experimental driver hangs are possible. Inspect /switch/FogNX/nvk-execution.txt. PASS requires selected NVIDIA GPU, successful fence and verified_words=1024. Fence timeout can require reboot if the driver cannot drain. This is not WebGPU, shader rendering or gameplay.
 
 Upstream release: https://github.com/jhuz0/nvk-switch/releases/tag/nvk-switch-mesa-25.0.7-r1
+
+## Compute gate (0.6.0)
+Install host glslangValidator (Ubuntu package glslang-tools). CMake embeds compiled SPIR-V. Transfer runs first; only on PASS does compute create its storage buffer, descriptor set and pipeline, then dispatch 16 groups of 64 invocations. Every output is compared with i*3+7. Require TRANSFER=PASS and COMPUTE=PASS in the device log. This is Vulkan compute, not Dawn/WebGPU or gameplay.

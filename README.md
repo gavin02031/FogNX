@@ -1,4 +1,4 @@
-# FogNX v0.5.1 — native Horizon runtime lab
+# FogNX v0.6.0 (NVK) — native Horizon runtime lab
 
 Experimental independent homebrew for a possible authorized DBD Mobile Revived port. No game engine, assets, login or multiplayer code is included. Not playable.
 
@@ -32,3 +32,6 @@ Added a dedicated GitHub Actions NVK build using a pinned, checksum-verified ups
 
 ## Baseline prerelease automation
 After a push to main, successful host tests and CPU Switch compilation, CI validates the NRO header and packages the diagnostic NRO with its installation path, README and checksum into a commit-specific prerelease ZIP. SDL and NVK builds remain separate artifacts. See https://github.com/gavin02031/FogNX/releases and /actions. This is a hardware-test package, not DBD. No build or hardware PASS is assumed from configuration alone.
+
+## v0.6.0 — GPU shader execution
+The native NVK probe now retains the transfer test and, if successful, dispatches a GLSL compute shader on a compute-capable NVIDIA queue. Verifies 1024 independent results against i*3+7. Logs TRANSFER and COMPUTE separately to /switch/FogNX/nvk-execution.txt. The CPU/SDL baseline remains v0.5.0. No hardware or build PASS has been established.
