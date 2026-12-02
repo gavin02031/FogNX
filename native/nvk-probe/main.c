@@ -121,7 +121,7 @@ int main(void){
  FILE *log=fopen("sdmc:/switch/FogNX/nvk-transfer.txt","w");
  if(!log){printf("Cannot open SD log. No GPU work attempted.\n");}
  else{
- printf("FogNX 0.5.0: native Vulkan transfer test\n");
+ printf("FogNX 0.5.1: native Vulkan transfer test\n");
  consoleUpdate(NULL);fprintf(log,"probe=nvk_transfer_v1\n");fflush(log);
  bool ok=test(log);fprintf(log,"RESULT=%s\n",ok?"PASS":"FAIL");fclose(log);
  printf("%s\nSee /switch/FogNX/nvk-transfer.txt\n",ok?"GPU transfer readback passed":"GPU transfer test failed");

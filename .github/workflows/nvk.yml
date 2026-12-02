@@ -1,0 +1,43 @@
+name: FogNX native NVK
+on:
+  push:
+    branches: [main]
+    paths: ['native/nvk-probe/**', 'scripts/fetch-nvk.sh', '.github/workflows/nvk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nvk-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils
+          dkp-pacman -S --needed --noconfirm switch-zlib switch-zstd
+      - name: Fetch verified driver package
+        shell: bash
+        run: bash scripts/fetch-nvk.sh "$GITHUB_WORKSPACE/nvk-sdk"
+      - name: Build native NRO
+        shell: bash
+        run: |
+          cmake -S native/nvk-probe -B build-nvk -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DNVK_ROOT="$GITHUB_WORKSPACE/nvk-sdk" -DNVK_PROFILE=prebuilt
+          cmake --build build-nvk --verbose
+          test -s build-nvk/FogNX-NVK.nro
+      - name: Package NRO and attribution
+        shell: bash
+        run: |
+          mkdir -p artifact/switch/FogNX
+          cp build-nvk/FogNX-NVK.nro artifact/switch/FogNX/
+          cp nvk-sdk/NOTICE.md artifact/NVK-NOTICE.md
+          cp nvk-sdk/FogNX-NVK-source-url.txt artifact/
+          cp native/nvk-probe/README.md artifact/README.md
+          (cd artifact && sha256sum switch/FogNX/FogNX-NVK.nro > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FogNX-NVK-hardware-probe
+          path: artifact/
+          if-no-files-found: error

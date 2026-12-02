@@ -12,3 +12,6 @@ No native Dawn dependency, verified hardware WebGPU result, proprietary engine c
 
 ## Native execution gate v0.5.0
 The new native/nvk-probe target performs a transfer/readback test using the static ICD bootstrap. Require a hardware PASS before adding WSI and shader pipelines. The published upstream Dawn build plan describes a separate standalone clear NRO and identifies missing public sample source; it does not prove our Dawn renderer runs. See https://github.com/HayatoG/switch-nvk/blob/master/PLAN_DAWN_VULKAN.md .
+
+## Updated evidence (v0.5.1)
+The WiiCompiled-Switch project reports successful native Dawn clear/present and WGSL triangle hardware tests in https://github.com/yashin-sh/WiiCompiled-Switch/issues/162 . Its pinned Dawn and Mesa revisions provide a concrete separate reference for the next stage; they are not the same revisions as the new prebuilt NVK transfer target. Do not mix archives or claim FogNX hardware validation from upstream results.
