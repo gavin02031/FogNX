@@ -1,0 +1,22 @@
+#include "lab.h"
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+static void count_rect(void *v,int x,int y,int w,int h,uint32_t color){
+ (void)x;(void)y;(void)color;assert(w>0 && h>0);(*(unsigned*)v)++;
+}
+int main(void){
+ FogRawPad p={.connected=true};FogGamepad g;
+ for(unsigned i=0;i<FOG_BUTTON_COUNT;i++){
+ p.buttons=1u<<i;fog_map_pad(&p,0,.15f,&g);assert(g.pressed==p.buttons && g.buttons[i]==1);
+ fog_map_pad(&p,p.buttons,.15f,&g);assert(g.pressed==0);
+ p.buttons=0;fog_map_pad(&p,1u<<i,.15f,&g);assert(g.released==1u<<i);
+ }
+ p.lx=32767;p.ly=32767;fog_map_pad(&p,0,.15f,&g);assert(fabsf(g.axes[0]-.70710678f)<.0001f);
+ FogLab l;fog_lab_init(&l);fog_lab_step(&l,&g,.05f);assert(l.x>640 && l.y<345);
+ g.pressed=1u<<FOG_X;fog_lab_step(&l,&g,0);assert(l.killer);
+ g.pressed=1u<<FOG_UP;for(int i=0;i<30;i++)fog_lab_step(&l,&g,.05f);assert(fabsf(l.deadzone-.4f)<.001f);
+ g.connected=false;float x=l.x;fog_lab_step(&l,&g,.05f);assert(l.x==x);
+ unsigned n=0;fog_lab_draw(&l,&g,count_rect,&n);assert(n>40);
+ puts("PASS: mapping, edges, radial clamp, simulation, role, disconnect and render commands");
+}

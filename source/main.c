@@ -1,0 +1,77 @@
+#include <switch.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include "lab.h"
+#ifdef FOG_GPU
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
+typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;} Display;
+static bool display_open(Display *d,FILE *log){
+ SDL_SetMainReady();
+ if(SDL_Init(SDL_INIT_VIDEO)!=0)goto fail;
+ d->window=SDL_CreateWindow("FogNX GPU probe",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,FOG_W,FOG_H,SDL_WINDOW_FULLSCREEN);
+ if(!d->window)goto fail;
+ d->renderer=SDL_CreateRenderer(d->window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
+ if(!d->renderer)goto fail;
+ SDL_RendererInfo info={0};
+ if(SDL_GetRendererInfo(d->renderer,&info)!=0 || !(info.flags&SDL_RENDERER_ACCELERATED))goto fail;
+ if(SDL_RenderSetLogicalSize(d->renderer,FOG_W,FOG_H)!=0)goto fail;
+ if(log){fprintf(log,"renderer=%s flags=0x%x max_texture=%dx%d\n",info.name,(unsigned)info.flags,info.max_texture_width,info.max_texture_height);fflush(log);}
+ return true;
+fail:
+ if(log){fprintf(log,"gpu_init_failed=%s\n",SDL_GetError());fflush(log);}
+ return false;
+}
+static void display_close(Display *d){if(d->renderer)SDL_DestroyRenderer(d->renderer);if(d->window)SDL_DestroyWindow(d->window);SDL_Quit();}
+static void rect(void *v,int x,int y,int w,int h,uint32_t color){
+ Display *d=v;SDL_Rect r={x,y,w,h};
+ if(SDL_SetRenderDrawColor(d->renderer,color&255,(color>>8)&255,(color>>16)&255,255)!=0 || SDL_RenderFillRect(d->renderer,&r)!=0)d->error=1;
+}
+static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
+ SDL_Event e;while(SDL_PollEvent(&e))if(e.type==SDL_QUIT)return false;
+ d->error=0;fog_lab_draw(lab,gp,rect,d);if(d->error)return false;SDL_RenderPresent(d->renderer);return true;
+}
+#define LOG_PATH "sdmc:/switch/FogNX/gpu-diagnostics.txt"
+#else
+typedef struct {Framebuffer fb;bool created;uint32_t *pixels;size_t stride;} Display;
+static bool display_open(Display *d,FILE *log){
+ Result rc=framebufferCreate(&d->fb,nwindowGetDefault(),FOG_W,FOG_H,PIXEL_FORMAT_RGBA_8888,2);
+ d->created=R_SUCCEEDED(rc);if(d->created)rc=framebufferMakeLinear(&d->fb);
+ if(log){fprintf(log,"framebuffer_result=0x%08x\n",(unsigned)rc);fflush(log);}
+ return R_SUCCEEDED(rc);
+}
+static void display_close(Display *d){if(d->created)framebufferClose(&d->fb);}
+static void rect(void *v,int x,int y,int w,int h,uint32_t c){
+ Display *d=v;int x0=x<0?0:x,y0=y<0?0:y,x1=x+w>FOG_W?FOG_W:x+w,y1=y+h>FOG_H?FOG_H:y+h;
+ for(int j=y0;j<y1;j++)for(int i=x0;i<x1;i++)d->pixels[(size_t)j*d->stride+i]=c;
+}
+static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
+ u32 stride=0;d->pixels=framebufferBegin(&d->fb,&stride);d->stride=stride/sizeof(uint32_t);
+ if(!d->pixels || d->stride<FOG_W){if(d->pixels)framebufferEnd(&d->fb);return false;}
+ fog_lab_draw(lab,gp,rect,d);framebufferEnd(&d->fb);return true;
+}
+#define LOG_PATH "sdmc:/switch/FogNX/diagnostics.txt"
+#endif
+static const uint64_t nx_buttons[FOG_BUTTON_COUNT]={
+ HidNpadButton_B,HidNpadButton_A,HidNpadButton_Y,HidNpadButton_X,HidNpadButton_L,HidNpadButton_R,HidNpadButton_ZL,HidNpadButton_ZR,HidNpadButton_Minus,HidNpadButton_Plus,HidNpadButton_StickL,HidNpadButton_StickR,HidNpadButton_Up,HidNpadButton_Down,HidNpadButton_Left,HidNpadButton_Right};
+int main(void){
+ mkdir("sdmc:/switch/FogNX",0777);FILE *log=fopen(LOG_PATH,"w");
+ if(log){fprintf(log,"FogNX 0.3.0\nengine=not_integrated\nnetwork=disabled\n");fflush(log);}
+ Display d={0};if(!display_open(&d,log)){display_close(&d);if(log)fclose(log);return 1;}
+ padConfigureInput(1,HidNpadStyleSet_NpadStandard);PadState pad;padInitializeDefault(&pad);
+ FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;
+ uint64_t last=armGetSystemTick(),report=last;double hz=(double)armGetSystemTickFreq();bool ok=true;
+ while(appletMainLoop()){
+ uint64_t now=armGetSystemTick();float dt=(float)((now-last)/hz);last=now;
+ padUpdate(&pad);uint64_t held=padGetButtons(&pad);
+ if((held&(HidNpadButton_Plus|HidNpadButton_Minus))==(HidNpadButton_Plus|HidNpadButton_Minus))break;
+ HidAnalogStickState l=padGetStickPos(&pad,0),r=padGetStickPos(&pad,1);
+ FogRawPad raw={.lx=l.x,.ly=l.y,.rx=r.x,.ry=r.y,.connected=padIsConnected(&pad)};
+ for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)if(held&nx_buttons[i])raw.buttons|=1u<<i;
+ fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;fog_lab_step(&lab,&gp,dt);
+ if(!draw_frame(&d,&lab,&gp)){ok=false;break;}
+ frames++;report_frames++;
+ if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected);fflush(log);report=now;report_frames=0;}
+ }
+ display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\n",ok?"normal":"draw_failed",frames,lab.seen);fclose(log);}return ok?0:1;
+}
