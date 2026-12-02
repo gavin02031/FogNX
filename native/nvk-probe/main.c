@@ -89,7 +89,7 @@ static bool test(FILE *log,bool compute){
  VkMemoryAllocateInfo ai={.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,.allocationSize=req.size,.memoryTypeIndex=mt};
  CHECK(AllocateMemory(device,&ai,NULL,&memory));CHECK(BindBufferMemory(device,buffer,memory,0));
  CHECK(MapMemory(device,memory,0,VK_WHOLE_SIZE,0,&mapped));
- for(unsigned i=0;i<WORDS;i++)((uint32_t*)mapped)[i]=0;
+ for(unsigned i=0;i<WORDS;i++)((uint32_t*)mapped)[i]=compute?(i ^ UINT32_C(0x13579bdf)):0;
  VkMappedMemoryRange mr={.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,.memory=memory,.offset=0,.size=VK_WHOLE_SIZE};
  if(!coherent)CHECK(FlushMappedMemoryRanges(device,1,&mr));
  VkCommandPoolCreateInfo pi={.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,.queueFamilyIndex=family};
@@ -99,6 +99,8 @@ static bool test(FILE *log,bool compute){
  VkCommandBufferBeginInfo begin={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
  CHECK(BeginCommandBuffer(cmd,&begin));
  if(compute){
+  VkBufferMemoryBarrier input_barrier={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=buffer,.offset=0,.size=VK_WHOLE_SIZE};
+  CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_HOST_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,0,NULL,1,&input_barrier,0,NULL);
   destroy_shader=(PFN_vkDestroyShaderModule)GetDeviceProcAddr(device,"vkDestroyShaderModule");
   destroy_layout=(PFN_vkDestroyDescriptorSetLayout)GetDeviceProcAddr(device,"vkDestroyDescriptorSetLayout");
   destroy_pipeline_layout=(PFN_vkDestroyPipelineLayout)GetDeviceProcAddr(device,"vkDestroyPipelineLayout");
@@ -140,7 +142,7 @@ static bool test(FILE *log,bool compute){
  if(waited!=VK_SUCCESS)goto cleanup;
  completed=true;
  if(!coherent)CHECK(InvalidateMappedMemoryRanges(device,1,&mr));
- for(unsigned i=0;i<WORDS;i++){uint32_t expected=compute?i*3u+7u:PATTERN;if(((const uint32_t*)mapped)[i]!=expected){fprintf(log,"mismatch=%u got=0x%08x expected=0x%08x\n",i,((const uint32_t*)mapped)[i],expected);goto cleanup;}}
+ for(unsigned i=0;i<WORDS;i++){uint32_t expected=compute?((i ^ UINT32_C(0x13579bdf))*3u+7u):PATTERN;if(((const uint32_t*)mapped)[i]!=expected){fprintf(log,"mismatch=%u got=0x%08x expected=0x%08x\n",i,((const uint32_t*)mapped)[i],expected);goto cleanup;}}
  fprintf(log,"verified_words=%u coherent=%d\n",WORDS,coherent);ok=true;
 cleanup:
  free(families);free(physical);
@@ -167,7 +169,7 @@ int main(void){
  if(!log){printf("Cannot open SD log. No GPU work attempted.\n");}
  else{
  printf("FogNX 0.6.0: native Vulkan transfer and compute test\n");
- consoleUpdate(NULL);fprintf(log,"probe=nvk_execution_v2\n");fflush(log);
+ consoleUpdate(NULL);fprintf(log,"probe=nvk_execution_v3\n");fflush(log);
  bool transfer=test(log,false);
  fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL");fflush(log);
  bool compute=transfer&&test(log,true);
