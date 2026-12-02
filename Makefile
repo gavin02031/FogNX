@@ -36,6 +36,7 @@ export INCLUDE := $(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/source
 export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 export LD := $(CC)
 export NROFLAGS := --nacp=$(CURDIR)/$(TARGET).nacp
+export PROJECT_MAKEFILE := $(CURDIR)/Makefile
 .PHONY: all $(BUILD) clean
 all: $(BUILD)
 $(BUILD):
@@ -47,7 +48,8 @@ else
 all: $(OUTPUT).nro
 $(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
 $(OUTPUT).elf: $(OFILES)
-$(OUTPUT).nacp:
+$(OFILES): $(PROJECT_MAKEFILE)
+$(OUTPUT).nacp: $(PROJECT_MAKEFILE)
 	nacptool --create "$(APP_TITLE)" "$(APP_AUTHOR)" "$(APP_VERSION)" $@
 -include $(DEPSDIR)/*.d
 endif

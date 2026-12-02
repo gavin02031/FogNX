@@ -15,6 +15,7 @@ jobs:
     container: devkitpro/devkita64:latest
     steps:
       - uses: actions/checkout@v4
+      - run: dkp-pacman -S --needed --noconfirm switch-dev
       - run: make -j2
       - run: test "$(dd if=FogNX.nro bs=1 skip=16 count=4 2>/dev/null)" = NRO0
       - uses: actions/upload-artifact@v4
@@ -27,7 +28,7 @@ jobs:
     container: devkitpro/devkita64:latest
     steps:
       - uses: actions/checkout@v4
-      - run: dkp-pacman -S --needed --noconfirm switch-sdl2
+      - run: dkp-pacman -S --needed --noconfirm switch-dev switch-sdl2
       - run: make GPU=1 -j2
       - run: test "$(dd if=FogNX-GPU.nro bs=1 skip=16 count=4 2>/dev/null)" = NRO0
       - uses: actions/upload-artifact@v4
