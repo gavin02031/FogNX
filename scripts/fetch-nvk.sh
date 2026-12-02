@@ -19,4 +19,24 @@ test -f "$root/include/vulkan/vulkan.h"
 test -f "$root/NOTICE.md"
 printf '%s  %s\n' 'ff65a74b46fe749f6be73eac3c8968d70e312c7646f815f26b69f4aa35737d26' "${libs[0]}" | sha256sum -c -
 cp -R "$root/." "$out/"
+# Some upstream driver archives omit the sibling Vulkan video headers.
+# Derive the exact Vulkan-Headers release from the checksum-verified core header.
+if [[ ! -f "$out/include/vk_video/vulkan_video_codec_h264std.h" ]]; then
+  core="$out/include/vulkan/vulkan_core.h"
+  patch=$(awk '$1=="#define" && $2=="VK_HEADER_VERSION" {print $3; exit}' "$core")
+  major_minor=$(sed -nE 's/^#define VK_HEADER_VERSION_COMPLETE +VK_MAKE_API_VERSION\([0-9]+, *([0-9]+), *([0-9]+), *VK_HEADER_VERSION\).*/\1.\2/p' "$core")
+  [[ "$patch" =~ ^[0-9]+$ && "$major_minor" =~ ^[0-9]+\.[0-9]+$ ]]
+  version="$major_minor.$patch"
+  curl --fail --location --retry 3 --proto '=https' "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$version.tar.gz" -o "$tmp/headers.tar.gz"
+  mkdir "$tmp/headers"
+  tar -xzf "$tmp/headers.tar.gz" -C "$tmp/headers" --strip-components=1 --no-same-owner --no-same-permissions
+  upstream="$tmp/headers/include"
+  # Refuse mismatched header releases rather than silently mixing API versions.
+  test "$(awk '$1=="#define" && $2=="VK_HEADER_VERSION" {print $3; exit}' "$upstream/vulkan/vulkan_core.h")" = "$patch"
+  cp -R "$upstream/vk_video" "$out/include/"
+fi
+# Validate every video include referenced by the packaged core header.
+while IFS= read -r header; do
+  test -f "$out/include/$header" || { echo "Missing Vulkan header: $header" >&2; exit 1; }
+done < <(sed -nE 's/^#include "(vk_video\/[^"]+)".*/\1/p' "$out/include/vulkan/vulkan_core.h")
 printf '%s\n' "$url" > "$out/FogNX-NVK-source-url.txt"
