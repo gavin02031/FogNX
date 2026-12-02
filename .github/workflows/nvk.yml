@@ -2,7 +2,7 @@ name: FogNX native NVK
 on:
   push:
     branches: [main]
-    paths: ['native/nvk-probe/**', 'scripts/fetch-nvk.sh', '.github/workflows/nvk.yml']
+    paths: ['native/nvk-probe/**', 'scripts/fetch-nvk.sh', 'scripts/verify-nro.py', '.github/workflows/nvk.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils
+          apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils python3
           dkp-pacman -S --needed --noconfirm switch-zlib switch-zstd
       - name: Fetch verified driver package
         shell: bash
@@ -26,7 +26,7 @@ jobs:
         run: |
           cmake -S native/nvk-probe -B build-nvk -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DNVK_ROOT="$GITHUB_WORKSPACE/nvk-sdk" -DNVK_PROFILE=prebuilt
           cmake --build build-nvk --verbose
-          test -s build-nvk/FogNX-NVK.nro
+          python3 scripts/verify-nro.py build-nvk/FogNX-NVK.nro
       - name: Package NRO and attribution
         shell: bash
         run: |

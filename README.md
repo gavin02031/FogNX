@@ -29,3 +29,6 @@ The stock CPU/SDL builds remain independent; a Makefile include/dependency expan
 
 ## v0.5.1 — downloadable native GPU probe build path
 Added a dedicated GitHub Actions NVK build using a pinned, checksum-verified upstream driver archive. This supersedes the manual-only requirement of v0.5.0. Native hardware and build results remain pending. The artifact includes attribution and a hardware test guide. The main CPU/SDL lab still identifies itself as v0.5.0.
+
+## Baseline prerelease automation
+After a push to main, successful host tests and CPU Switch compilation, CI validates the NRO header and packages the diagnostic NRO with its installation path, README and checksum into a commit-specific prerelease ZIP. SDL and NVK builds remain separate artifacts. See https://github.com/gavin02031/FogNX/releases and /actions. This is a hardware-test package, not DBD. No build or hardware PASS is assumed from configuration alone.
