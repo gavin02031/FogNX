@@ -37,7 +37,7 @@ jobs:
           if-no-files-found: error
 
   publish-baseline:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [host-tests, switch-build]
     runs-on: ubuntu-latest
     permissions:
@@ -59,7 +59,35 @@ jobs:
         run: |
           tag="test-${GITHUB_SHA}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Prerelease already exists for this commit"
+            gh release upload "$tag" FogNX-baseline.zip --clobber
           else
             gh release create "$tag" FogNX-baseline.zip --target "$GITHUB_SHA" --prerelease --title "FogNX hardware test ${GITHUB_SHA:0:7}" --notes "Compiled CPU/controller diagnostic only. Host tests and NRO header checks passed. No game engine; not playable or hardware verified."
+          fi
+
+  publish-sdl:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [host-tests, gpu-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FogNX-GPU-switch
+          path: package/switch/FogNX
+      - name: Validate and package accelerated SDL build
+        run: |
+          python3 scripts/verify-nro.py package/switch/FogNX/FogNX-GPU.nro
+          cp README.md package/
+          (cd package && sha256sum switch/FogNX/FogNX-GPU.nro > SHA256SUMS.txt && zip -r ../FogNX-GPU.zip .)
+      - name: Publish independent SDL hardware test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="sdl-test-${GITHUB_SHA}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" FogNX-GPU.zip --clobber
+          else
+            gh release create "$tag" FogNX-GPU.zip --target "$GITHUB_SHA" --prerelease --title "FogNX SDL hardware test ${GITHUB_SHA:0:7}" --notes "Compiled accelerated SDL/controller diagnostic. Host tests and NRO structure checks passed. Physical GPU execution not verified. No game engine or assets."
           fi

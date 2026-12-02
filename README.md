@@ -35,3 +35,6 @@ After a push to main, successful host tests and CPU Switch compilation, CI valid
 
 ## v0.6.0 — GPU shader execution
 The native NVK probe now retains the transfer test and, if successful, dispatches a GLSL compute shader on a compute-capable NVIDIA queue. Verifies 1024 independent results against i*3+7. Logs TRANSFER and COMPUTE separately to /switch/FogNX/nvk-execution.txt. The CPU/SDL baseline remains v0.5.0. No hardware or build PASS has been established.
+
+## Independent SDL test downloads
+Successful SDL builds and host tests now publish FogNX-GPU.zip as a separate commit-specific prerelease. This provides an accelerated graphics fallback for hardware testing if the experimental NVK build fails. Manual main-branch workflow dispatch also publishes the baseline and SDL packages; reruns restore missing release assets. Neither package proves hardware execution until tested on a Switch.
