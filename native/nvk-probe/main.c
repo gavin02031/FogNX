@@ -16,7 +16,7 @@ extern VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInst
 static bool test(FILE *log,bool compute){
  fprintf(log,"stage=%s\n",compute?"compute":"transfer");fflush(log);
  VkInstance instance=VK_NULL_HANDLE; VkDevice device=VK_NULL_HANDLE;
- VkBuffer buffer=VK_NULL_HANDLE;VkDeviceMemory memory=VK_NULL_HANDLE;
+ VkBuffer buffer=VK_NULL_HANDLE,local=VK_NULL_HANDLE;VkDeviceMemory memory=VK_NULL_HANDLE,local_memory=VK_NULL_HANDLE;
  VkCommandPool pool=VK_NULL_HANDLE;VkFence fence=VK_NULL_HANDLE;
  VkShaderModule shader=VK_NULL_HANDLE;VkDescriptorSetLayout layout=VK_NULL_HANDLE;
  VkPipelineLayout pipeline_layout=VK_NULL_HANDLE;VkPipeline pipeline=VK_NULL_HANDLE;
@@ -72,10 +72,10 @@ static bool test(FILE *log,bool compute){
  if(!destroy_device||!destroy_buffer||!free_memory||!destroy_pool||!destroy_fence||!unmap||!wait_idle){fprintf(log,"cleanup_functions_missing\n");goto cleanup;}
  D(GetDeviceQueue) D(CreateBuffer) D(GetBufferMemoryRequirements) D(AllocateMemory) D(BindBufferMemory)
  D(MapMemory) D(FlushMappedMemoryRanges) D(InvalidateMappedMemoryRanges) D(CreateCommandPool)
- D(AllocateCommandBuffers) D(BeginCommandBuffer) D(CmdFillBuffer) D(CmdPipelineBarrier)
+ D(AllocateCommandBuffers) D(BeginCommandBuffer) D(CmdFillBuffer) D(CmdPipelineBarrier) D(CmdCopyBuffer)
  D(EndCommandBuffer) D(CreateFence) D(QueueSubmit) D(WaitForFences)
  VkQueue queue;GetDeviceQueue(device,family,0,&queue);
- VkBufferCreateInfo bi={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=WORDS*sizeof(uint32_t),.usage=VK_BUFFER_USAGE_TRANSFER_DST_BIT|(compute?VK_BUFFER_USAGE_STORAGE_BUFFER_BIT:0),.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
+ VkBufferCreateInfo bi={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=WORDS*sizeof(uint32_t),.usage=VK_BUFFER_USAGE_TRANSFER_DST_BIT|VK_BUFFER_USAGE_TRANSFER_SRC_BIT,.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
  CHECK(CreateBuffer(device,&bi,NULL,&buffer));
  VkMemoryRequirements req;GetBufferMemoryRequirements(device,buffer,&req);
  VkPhysicalDeviceMemoryProperties mp;GetPhysicalDeviceMemoryProperties(gpu,&mp);
@@ -88,6 +88,23 @@ static bool test(FILE *log,bool compute){
  if(mt==UINT32_MAX){fprintf(log,"no_host_visible_buffer_memory\n");goto cleanup;}
  VkMemoryAllocateInfo ai={.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,.allocationSize=req.size,.memoryTypeIndex=mt};
  CHECK(AllocateMemory(device,&ai,NULL,&memory));CHECK(BindBufferMemory(device,buffer,memory,0));
+ if(compute){
+  bi.usage=VK_BUFFER_USAGE_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT|VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  CHECK(CreateBuffer(device,&bi,NULL,&local));
+  VkMemoryRequirements lr;GetBufferMemoryRequirements(device,local,&lr);
+  uint32_t lm=UINT32_MAX;
+  for(uint32_t i=0;i<mp.memoryTypeCount;i++){
+   VkMemoryPropertyFlags f=mp.memoryTypes[i].propertyFlags;
+   if(!(lr.memoryTypeBits&(1u<<i))||!(f&VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))continue;
+   if(lm==UINT32_MAX||!(f&VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))lm=i;
+   if(!(f&VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))break;
+  }
+  if(lm==UINT32_MAX){fprintf(log,"no_device_local_buffer_memory\n");goto cleanup;}
+  VkMemoryAllocateInfo la={.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,.allocationSize=lr.size,.memoryTypeIndex=lm};
+  CHECK(AllocateMemory(device,&la,NULL,&local_memory));
+  CHECK(BindBufferMemory(device,local,local_memory,0));
+  fprintf(log,"device_local_type=%u flags=0x%x\n",lm,(unsigned)mp.memoryTypes[lm].propertyFlags);
+ }
  CHECK(MapMemory(device,memory,0,VK_WHOLE_SIZE,0,&mapped));
  for(unsigned i=0;i<WORDS;i++)((uint32_t*)mapped)[i]=compute?(i ^ UINT32_C(0x13579bdf)):0;
  VkMappedMemoryRange mr={.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,.memory=memory,.offset=0,.size=VK_WHOLE_SIZE};
@@ -99,8 +116,14 @@ static bool test(FILE *log,bool compute){
  VkCommandBufferBeginInfo begin={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
  CHECK(BeginCommandBuffer(cmd,&begin));
  if(compute){
-  VkBufferMemoryBarrier input_barrier={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=buffer,.offset=0,.size=VK_WHOLE_SIZE};
-  CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_HOST_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,0,NULL,1,&input_barrier,0,NULL);
+  VkBufferMemoryBarrier input_barrier={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_TRANSFER_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=buffer,.offset=0,.size=VK_WHOLE_SIZE};
+  CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_HOST_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,NULL,1,&input_barrier,0,NULL);
+  VkBufferCopy copy={.size=WORDS*sizeof(uint32_t)};
+  CmdCopyBuffer(cmd,buffer,local,1,&copy);
+  VkBufferMemoryBarrier upload=input_barrier;
+  upload.buffer=local;upload.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+  upload.dstAccessMask=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT;
+  CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,0,NULL,1,&upload,0,NULL);
   destroy_shader=(PFN_vkDestroyShaderModule)GetDeviceProcAddr(device,"vkDestroyShaderModule");
   destroy_layout=(PFN_vkDestroyDescriptorSetLayout)GetDeviceProcAddr(device,"vkDestroyDescriptorSetLayout");
   destroy_pipeline_layout=(PFN_vkDestroyPipelineLayout)GetDeviceProcAddr(device,"vkDestroyPipelineLayout");
@@ -124,15 +147,22 @@ static bool test(FILE *log,bool compute){
   CHECK(CreateDescriptorPool(device,&dpi,NULL,&descriptors));
   VkDescriptorSetAllocateInfo dsa={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,.descriptorPool=descriptors,.descriptorSetCount=1,.pSetLayouts=&layout};
   VkDescriptorSet set;CHECK(AllocateDescriptorSets(device,&dsa,&set));
-  VkDescriptorBufferInfo db={.buffer=buffer,.offset=0,.range=WORDS*sizeof(uint32_t)};
+  VkDescriptorBufferInfo db={.buffer=local,.offset=0,.range=WORDS*sizeof(uint32_t)};
   VkWriteDescriptorSet write={.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstSet=set,.dstBinding=0,.descriptorCount=1,.descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.pBufferInfo=&db};
   UpdateDescriptorSets(device,1,&write,0,NULL);
   CmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline);
   CmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline_layout,0,1,&set,0,NULL);
   CmdDispatch(cmd,WORDS/64,1,1);
+  VkBufferMemoryBarrier download=upload;
+  download.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;download.dstAccessMask=VK_ACCESS_TRANSFER_READ_BIT;
+  VkBufferMemoryBarrier reuse=input_barrier;
+  reuse.srcAccessMask=VK_ACCESS_TRANSFER_READ_BIT;reuse.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+  CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT|VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,NULL,1,&download,0,NULL);
+  CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,NULL,1,&reuse,0,NULL);
+  CmdCopyBuffer(cmd,local,buffer,1,&copy);
  }else CmdFillBuffer(cmd,buffer,0,WORDS*sizeof(uint32_t),PATTERN);
- VkBufferMemoryBarrier barrier={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=compute?VK_ACCESS_SHADER_WRITE_BIT:VK_ACCESS_TRANSFER_WRITE_BIT,.dstAccessMask=VK_ACCESS_HOST_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=buffer,.offset=0,.size=VK_WHOLE_SIZE};
- CmdPipelineBarrier(cmd,compute?VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT:VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,0,NULL,1,&barrier,0,NULL);
+ VkBufferMemoryBarrier barrier={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT,.dstAccessMask=VK_ACCESS_HOST_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=buffer,.offset=0,.size=VK_WHOLE_SIZE};
+ CmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,0,NULL,1,&barrier,0,NULL);
  CHECK(EndCommandBuffer(cmd));
  VkFenceCreateInfo fi={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};CHECK(CreateFence(device,&fi,NULL,&fence));
  VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmd};
@@ -157,6 +187,8 @@ cleanup:
  if(pipeline_layout&&destroy_pipeline_layout)destroy_pipeline_layout(device,pipeline_layout,NULL);
  if(layout&&destroy_layout)destroy_layout(device,layout,NULL);
  if(shader&&destroy_shader)destroy_shader(device,shader,NULL);
+ if(local&&destroy_buffer)destroy_buffer(device,local,NULL);
+ if(local_memory&&free_memory)free_memory(device,local_memory,NULL);
  if(buffer&&destroy_buffer)destroy_buffer(device,buffer,NULL);
  if(memory&&free_memory)free_memory(device,memory,NULL);
  if(device&&destroy_device)destroy_device(device,NULL);
@@ -169,7 +201,7 @@ int main(void){
  if(!log){printf("Cannot open SD log. No GPU work attempted.\n");}
  else{
  printf("FogNX 0.6.0: native Vulkan transfer and compute test\n");
- consoleUpdate(NULL);fprintf(log,"probe=nvk_execution_v3\n");fflush(log);
+ consoleUpdate(NULL);fprintf(log,"probe=nvk_execution_v4\n");fflush(log);
  bool transfer=test(log,false);
  fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL");fflush(log);
  bool compute=transfer&&test(log,true);
