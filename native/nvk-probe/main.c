@@ -32,7 +32,6 @@ static bool test(FILE *log,bool compute){
  PFN_vkDestroyBuffer destroy_buffer=NULL;PFN_vkFreeMemory free_memory=NULL;
  PFN_vkDestroyCommandPool destroy_pool=NULL;PFN_vkDestroyFence destroy_fence=NULL;
  PFN_vkUnmapMemory unmap=NULL;
- PFN_vkDeviceWaitIdle wait_idle=NULL;
  setenv("NVK_I_WANT_A_BROKEN_VULKAN_DRIVER","1",1);
  I(CreateInstance)
  VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="FogNX NVK probe",.apiVersion=VK_API_VERSION_1_1};
@@ -68,8 +67,7 @@ static bool test(FILE *log,bool compute){
  destroy_pool=(PFN_vkDestroyCommandPool)GetDeviceProcAddr(device,"vkDestroyCommandPool");
  destroy_fence=(PFN_vkDestroyFence)GetDeviceProcAddr(device,"vkDestroyFence");
  unmap=(PFN_vkUnmapMemory)GetDeviceProcAddr(device,"vkUnmapMemory");
- wait_idle=(PFN_vkDeviceWaitIdle)GetDeviceProcAddr(device,"vkDeviceWaitIdle");
- if(!destroy_device||!destroy_buffer||!free_memory||!destroy_pool||!destroy_fence||!unmap||!wait_idle){fprintf(log,"cleanup_functions_missing\n");goto cleanup;}
+ if(!destroy_device||!destroy_buffer||!free_memory||!destroy_pool||!destroy_fence||!unmap){fprintf(log,"cleanup_functions_missing\n");goto cleanup;}
  D(GetDeviceQueue) D(CreateBuffer) D(GetBufferMemoryRequirements) D(AllocateMemory) D(BindBufferMemory)
  D(MapMemory) D(FlushMappedMemoryRanges) D(InvalidateMappedMemoryRanges) D(CreateCommandPool)
  D(AllocateCommandBuffers) D(BeginCommandBuffer) D(CmdFillBuffer) D(CmdPipelineBarrier) D(CmdCopyBuffer)
@@ -166,7 +164,8 @@ static bool test(FILE *log,bool compute){
  CHECK(EndCommandBuffer(cmd));
  VkFenceCreateInfo fi={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};CHECK(CreateFence(device,&fi,NULL,&fence));
  VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmd};
- CHECK(QueueSubmit(queue,1,&si,fence));submitted=true;
+ /* Treat a failed submission conservatively: completion is not proven. */
+ submitted=true;CHECK(QueueSubmit(queue,1,&si,fence));
  VkResult waited=WaitForFences(device,1,&fence,VK_TRUE,UINT64_C(5000000000));
  fprintf(log,"fence_result=%d\n",(int)waited);fflush(log);
  if(waited!=VK_SUCCESS)goto cleanup;
@@ -176,9 +175,13 @@ static bool test(FILE *log,bool compute){
  fprintf(log,"verified_words=%u coherent=%d\n",WORDS,coherent);ok=true;
 cleanup:
  free(families);free(physical);
- /* Do not free in-flight resources on timeout. Attempt a proper idle drain.
-  * A wedged experimental driver can still block here; only run on test hardware. */
- if(submitted&&!completed&&wait_idle){fprintf(log,"draining_after_failed_fence\n");fflush(log);wait_idle(device);}
+ /* Never wait indefinitely or destroy resources with unknown GPU ownership.
+  * This one-shot probe intentionally retains them until process termination. */
+ if(submitted&&!completed){
+  fprintf(log,"gpu_completion_unconfirmed_resources_retained\n");fflush(log);
+  printf("GPU completion unknown. Exit probe; reboot if the driver stalls.\n");
+  return false;
+ }
  if(mapped&&unmap)unmap(device,memory);
  if(fence&&destroy_fence)destroy_fence(device,fence,NULL);
  if(pool&&destroy_pool)destroy_pool(device,pool,NULL);
