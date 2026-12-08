@@ -204,13 +204,15 @@ int main(void){
  if(!log){printf("Cannot open SD log. No GPU work attempted.\n");}
  else{
  printf("FogNX 0.6.0: native Vulkan transfer and compute test\n");
- printf("Experimental driver: A to run, PLUS to cancel.\n");
+ printf("Experimental driver: release A, then press A to run; PLUS to cancel.\n");
+ consoleUpdate(NULL);
  PadState confirm;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&confirm);
- bool consent=false;
+ bool consent=false, armed=false;
  while(appletMainLoop()){
   padUpdate(&confirm);u64 down=padGetButtonsDown(&confirm);
   if(down&HidNpadButton_Plus)break;
-  if(down&HidNpadButton_A){consent=true;break;}
+  if(armed&&(down&HidNpadButton_A)){consent=true;break;}
+  if(!(padGetButtons(&confirm)&HidNpadButton_A))armed=true;
   consoleUpdate(NULL);
  }
  if(!consent){fprintf(log,"RESULT=CANCELLED\n");fclose(log);consoleExit(NULL);return 0;}
