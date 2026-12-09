@@ -26,6 +26,16 @@ class VerifyNro(unittest.TestCase):
         struct.pack_into("<I", data, 0x28, 0x80)
         with self.assertRaises(ValueError):
             mod.verify(data)
+    def test_empty_text(self):
+        data = self.sample()
+        struct.pack_into("<II", data, 0x20, 0, 0)
+        with self.assertRaises(ValueError):
+            mod.verify(data)
+    def test_shifted_text(self):
+        data = self.sample()
+        struct.pack_into("<II", data, 0x20, 0x80, 0x80)
+        with self.assertRaises(ValueError):
+            mod.verify(data)
     def test_appended_assets(self):
         self.assertEqual(mod.verify(self.sample() + b"ASET"), 0x300)
 if __name__ == "__main__":
