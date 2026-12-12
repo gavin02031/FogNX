@@ -38,7 +38,7 @@ jobs:
       - run: unzip -q recovery/FogNX-runtime-recovery.zip
       - name: Install Switch dependencies
         run: |
-          dkp-pacman -S --needed --noconfirm switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_ttf switch-sdl2_mixer switch-libpng switch-libjpeg-turbo switch-minizip switch-libvorbisidec switch-libopus switch-opusfile switch-flac switch-mpg123 switch-libmodplug switch-mesa switch-glad switch-curl switch-mbedtls
+          dkp-pacman -S --needed --noconfirm switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_ttf switch-sdl2_mixer switch-libpng switch-libjpeg-turbo switch-zlib switch-libvorbisidec switch-libopus switch-opusfile switch-flac switch-mpg123 switch-libmodplug switch-mesa switch-glad switch-curl switch-mbedtls
       - name: Compile recovered runtime
         run: make -C runtime NO_ICON=1 -j2
       - name: Verify executable and stage SD layout
