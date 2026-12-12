@@ -1,0 +1,81 @@
+name: FogNX recovered Android runtime
+on:
+  push:
+    branches: [main]
+    paths:
+      - recovery/FogNX-runtime-recovery.zip
+      - .github/workflows/recovered-runtime.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check recovered source input
+        run: |
+          test -f recovery/FogNX-runtime-recovery.zip || { echo "Recovered source archive has not been uploaded."; exit 1; }
+          echo "28c9b409f6971f86475083449712289beb12940cc7474a9eda4b3b7391984097  recovery/FogNX-runtime-recovery.zip" | sha256sum -c -
+          unzip -q recovery/FogNX-runtime-recovery.zip
+      - run: sudo apt-get update && sudo apt-get install -y libminizip-dev
+      - name: Test compatibility and installer
+        working-directory: runtime
+        run: |
+          set -eu
+          c++ -std=c++17 -O2 -Iinclude test/fog_fs.cpp source/compat/fog_fs.cpp -o /tmp/fog_fs && /tmp/fog_fs
+          c++ -std=c++17 -O2 -Iinclude test/fog_net.cpp source/compat/fog_net.cpp -o /tmp/fog_net && /tmp/fog_net
+          c++ -std=c++17 -O2 -Iinclude test/fog_pad.cpp -o /tmp/fog_pad && /tmp/fog_pad
+          c++ -std=c++17 -Wall -Wextra -Werror -Iinclude test/fog_install.cpp source/compat/fog_install.cpp -lminizip -lz -o /tmp/fog_install
+          python3 test/test_fog_install.py /tmp/fog_install
+  switch-runtime:
+    needs: host-tests
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q recovery/FogNX-runtime-recovery.zip
+      - name: Install Switch dependencies
+        run: |
+          dkp-pacman -S --needed --noconfirm switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_ttf switch-sdl2_mixer switch-libpng switch-libjpeg-turbo switch-minizip switch-libvorbisidec switch-libopus switch-opusfile switch-flac switch-mpg123 switch-libmodplug switch-mesa switch-glad switch-curl switch-mbedtls
+      - name: Compile recovered runtime
+        run: make -C runtime NO_ICON=1 -j2
+      - name: Verify executable and stage SD layout
+        run: |
+          python3 scripts/verify-nro.py runtime/FogNX.nro
+          mkdir -p package/switch/FogNX
+          cp runtime/FogNX.nro runtime/controller.ini package/switch/FogNX/
+          cp runtime/LICENSE runtime/LICENSE-opensles runtime/CREDITS.txt runtime/RECOVERY.md package/
+          cp recovery/FogNX-runtime-recovery.zip package/
+          cd package
+          sha256sum switch/FogNX/FogNX.nro FogNX-runtime-recovery.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FogNX-recovered-runtime
+          path: package
+          if-no-files-found: error
+  publish:
+    needs: switch-runtime
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FogNX-recovered-runtime
+          path: package
+      - run: |
+          python3 scripts/verify-nro.py package/switch/FogNX/FogNX.nro
+          (cd package && sha256sum -c SHA256SUMS.txt && zip -r ../FogNX-runtime-test.zip .)
+      - name: Publish explicitly unverified runtime prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="runtime-test-${GITHUB_SHA}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" FogNX-runtime-test.zip --clobber
+          else
+            gh release create "$tag" FogNX-runtime-test.zip --target "$GITHUB_SHA" --prerelease --title "FogNX recovered runtime test ${GITHUB_SHA:0:7}" --notes "Recovered Android/Horizon runtime with local APKS installer. Based on Android Horizon NX by Aaronateataco. Complete recovered source and licenses are included. Compilation and host tests are not proof of original engine execution, rendering, login, cross-play or performance. No game files included. Free distribution only."
+          fi
