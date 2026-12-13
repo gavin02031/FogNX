@@ -21,11 +21,12 @@ jobs:
           echo "28c9b409f6971f86475083449712289beb12940cc7474a9eda4b3b7391984097  recovery/FogNX-runtime-recovery.zip" | sha256sum -c -
           unzip -q recovery/FogNX-runtime-recovery.zip
       - run: python3 recovery/hexdbd/prepare.py --test --apply runtime
-      - run: sudo apt-get update && sudo apt-get install -y libminizip-dev
+      - run: sudo apt-get update && sudo apt-get install -y libminizip-dev libcurl4-openssl-dev
       - name: Test compatibility and installer
         working-directory: runtime
         run: |
           set -eu
+          c++ -std=c++17 -Wall -Wextra -Werror -Iinclude -I../recovery/hexdbd ../recovery/hexdbd/test_install.cpp source/compat/sha256.cpp -lcurl -o /tmp/fog_hex_install && /tmp/fog_hex_install
           c++ -std=c++17 -O2 -Iinclude test/fog_fs.cpp source/compat/fog_fs.cpp -o /tmp/fog_fs && /tmp/fog_fs
           c++ -std=c++17 -O2 -Iinclude test/fog_net.cpp source/compat/fog_net.cpp -o /tmp/fog_net && /tmp/fog_net
           c++ -std=c++17 -O2 -Iinclude test/fog_pad.cpp -o /tmp/fog_pad && /tmp/fog_pad
@@ -50,11 +51,13 @@ jobs:
           python3 scripts/verify-nro.py runtime/FogNX.nro
           mkdir -p package/switch/FogNX
           cp runtime/FogNX.nro runtime/controller.ini package/switch/FogNX/
+          cp /etc/ssl/certs/ca-certificates.crt package/switch/FogNX/ca-bundle.pem
           cp runtime/LICENSE runtime/LICENSE-opensles runtime/CREDITS.txt runtime/RECOVERY.md package/
           cp recovery/FogNX-runtime-recovery.zip package/
-          cp recovery/hexdbd/prepare.py package/hexdbd-prepare.py
+          mkdir -p package/hexdbd-source
+          cp recovery/hexdbd/prepare.py recovery/hexdbd/fog_hex_install.h recovery/hexdbd/test_install.cpp recovery/hexdbd/README.md package/hexdbd-source/
           cd package
-          sha256sum switch/FogNX/FogNX.nro FogNX-runtime-recovery.zip hexdbd-prepare.py > SHA256SUMS.txt
+          sha256sum switch/FogNX/FogNX.nro switch/FogNX/ca-bundle.pem FogNX-runtime-recovery.zip hexdbd-source/* > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FogNX-recovered-runtime
@@ -82,5 +85,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" FogNX-runtime-test.zip --clobber
           else
-            gh release create "$tag" FogNX-runtime-test.zip --target "$GITHUB_SHA" --prerelease --title "FogNX recovered runtime test ${GITHUB_SHA:0:7}" --notes "Recovered Android/Horizon runtime with local APKS installer and opt-in HexDBD local payload inspection (not a HexDBD installer or playable port). Based on Android Horizon NX by Aaronateataco. Complete recovered source and licenses are included. Compilation and host tests are not proof of original engine execution, rendering, login, cross-play or performance. No game files included. Free distribution only."
+            gh release create "$tag" FogNX-runtime-test.zip --target "$GITHUB_SHA" --prerelease --title "FogNX recovered runtime test ${GITHUB_SHA:0:7}" --notes "Recovered Android/Horizon runtime with local APKS installer and opt-in HexDBD HTTPS payload installer and inspection (no verified HexDBD engine launch). Based on Android Horizon NX by Aaronateataco. Complete recovered source and licenses are included. Compilation and host tests are not proof of original engine execution, rendering, login, cross-play or performance. No game files included. Free distribution only."
           fi
