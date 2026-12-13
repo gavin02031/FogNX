@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Apply the HexDBD local inspection provider to the recovered runtime.
-No download, executable loading, APK modification, or server calls.
+Includes the isolated HTTPS installer; no guest execution or APK modification.
 """
 from pathlib import Path
 import argparse
@@ -41,7 +41,7 @@ PROVIDER = r'''
         PadState hexPad; padInitializeDefault(&hexPad);
         puts("FogNX provider selection");
         puts("A: Existing DBD Mobile runtime");
-        puts("X: HexDBD local runtime inspection");
+        puts("X: HexDBD install / inspect");
         puts("PLUS: Exit");
         consoleUpdate(nullptr);
         bool go=false, inspect=false;
@@ -69,9 +69,67 @@ PROVIDER = r'''
                     printf("%s: %s\n",name,foghex::label(status));
                     fogRecord(FogLog::Startup,"HexDBD inventory %s: %s",name,foghex::label(status));
                 }
-                puts("This is not an installer or engine boot.");
-                puts("Authorized runtime payload and download format still needed.");
-                puts("No network or guest execution attempted.");
+                puts("A: Fetch manifest and install game files");
+                puts("PLUS: Exit without downloading");consoleUpdate(nullptr);
+                bool download=false;
+                while(appletMainLoop()){
+                    padUpdate(&hexPad);auto k=padGetButtonsDown(&hexPad);
+                    if(k&HidNpadButton_Plus)break;
+                    if(k&HidNpadButton_A){download=true;break;}
+                    consoleUpdate(nullptr);
+                }
+                if(download){
+                    const std::string root="sdmc:/switch/FogNX/hexdbd";
+                    const std::string ca="sdmc:/switch/FogNX/ca-bundle.pem";
+                    struct stat caStat{};
+                    std::string err;
+                    if(stat(ca.c_str(),&caStat)!=0){err="Missing release CA bundle; install ca-bundle.pem";}
+                    else if(R_FAILED(socketInitializeDefault())){err="Switch socket initialization failed";}
+                    else {
+                        if(curl_global_init(CURL_GLOBAL_DEFAULT)!=CURLE_OK)err="curl initialization failed";
+                        else {
+                            auto progress=[](const char* name,uint64_t done,uint64_t total){
+                                static uint64_t last=0;uint64_t now=armGetSystemTick();
+                                if(!last||armTicksToNs(now-last)>250000000ULL){
+                                    printf("\x1b[2J\x1b[HFogNX HexDBD HTTPS installation\n%.100s\n%llu / %llu MiB\nPLUS: Cancel\n",name,(unsigned long long)(done>>20),(unsigned long long)(total>>20));
+                                    consoleUpdate(nullptr);last=now;
+                                }
+                                static PadState p;static bool ready=false;
+                                if(!ready){padInitializeDefault(&p);ready=true;}
+                                padUpdate(&p);return appletMainLoop()&&!(padGetButtonsDown(&p)&HidNpadButton_Plus);
+                            };
+                            foghexinstall::Plan plan;
+                            if(foghexinstall::fetchManifest(root,ca,progress,plan,err)){
+                                printf("\x1b[2J\x1b[HManifest accepted: %u files, %llu MiB\nA: Install    PLUS: Cancel\n",(unsigned)plan.files.size(),(unsigned long long)(plan.total>>20));consoleUpdate(nullptr);
+                                bool install=false;
+                                while(appletMainLoop()){
+                                    padUpdate(&hexPad);auto k=padGetButtonsDown(&hexPad);
+                                    if(k&HidNpadButton_Plus)break;
+                                    if(k&HidNpadButton_A){install=true;break;}
+                                    consoleUpdate(nullptr);
+                                }
+                                if(install&&foghexinstall::install(root,ca,plan,progress,err)){
+                                    puts("\nAll manifest files downloaded and SHA-256 verified.");
+                                    puts("Guest launch requires the separate HexDBD nativeBoot adapter.");
+                                    for(const auto& entry:plan.files){
+                                        auto leaf=entry.path.substr(entry.path.find_last_of('/')==std::string::npos?0:entry.path.find_last_of('/')+1);
+                                        if(leaf=="libarcrt.so"||leaf=="libgame.so"||leaf=="libUE4.so"){
+                                            auto result=foghex::library(root+"/"+entry.path);
+                                            printf("%s: %s\n",leaf.c_str(),foghex::label(result));
+                                            fogRecord(FogLog::Startup,"HexDBD installed %s: %s",leaf.c_str(),foghex::label(result));
+                                        }
+                                    }
+                                    fogRecord(FogLog::Startup,"HexDBD payload verified; no guest execution attempted");
+                                }else if(!install)err="Cancelled";
+                            }
+                            curl_global_cleanup();
+                        }
+                        socketExit();
+                    }
+                    if(!err.empty()){
+                        printf("\nHexDBD: %.200s\n",err.c_str());fogRecord(FogLog::Startup,"HexDBD installer: %.200s",err.c_str());
+                    }
+                }
             }
             puts("PLUS: Exit"); consoleUpdate(nullptr);
             while(appletMainLoop()){
@@ -93,7 +151,8 @@ def apply(root):
     if original.count(include) != 1 or original.count(anchor) != 1 or header.exists():
         raise SystemExit("Unexpected recovered source layout; refusing overlay")
     header.write_text(HEADER)
-    main.write_text(original.replace(include,include+'\n#include "compat/fog_hex_probe.h"',1).replace(anchor,PROVIDER+'\n'+anchor,1))
+    (root / "include/compat/fog_hex_install.h").write_text(Path(__file__).with_name("fog_hex_install.h").read_text())
+    main.write_text(original.replace(include,include+'\n#include "compat/fog_hex_probe.h"\n#include "compat/fog_hex_install.h"',1).replace(anchor,PROVIDER+'\n'+anchor,1))
 
 def test():
     with tempfile.TemporaryDirectory() as tmp:
