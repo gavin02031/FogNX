@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - recovery/FogNX-runtime-recovery.zip
+      - recovery/hexdbd/**
       - .github/workflows/recovered-runtime.yml
   workflow_dispatch:
 permissions:
@@ -19,6 +20,7 @@ jobs:
           test -f recovery/FogNX-runtime-recovery.zip || { echo "Recovered source archive has not been uploaded."; exit 1; }
           echo "28c9b409f6971f86475083449712289beb12940cc7474a9eda4b3b7391984097  recovery/FogNX-runtime-recovery.zip" | sha256sum -c -
           unzip -q recovery/FogNX-runtime-recovery.zip
+      - run: python3 recovery/hexdbd/prepare.py --test --apply runtime
       - run: sudo apt-get update && sudo apt-get install -y libminizip-dev
       - name: Test compatibility and installer
         working-directory: runtime
@@ -39,6 +41,8 @@ jobs:
       - name: Install Switch dependencies
         run: |
           dkp-pacman -S --needed --noconfirm switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_ttf switch-sdl2_mixer switch-libpng switch-libjpeg-turbo switch-zlib switch-libvorbisidec switch-libopus switch-opusfile switch-flac switch-mpg123 switch-libmodplug switch-mesa switch-glad switch-curl switch-mbedtls
+      - name: Apply HexDBD provider overlay
+        run: python3 recovery/hexdbd/prepare.py --apply runtime
       - name: Compile recovered runtime
         run: make -C runtime NO_ICON=1 -j2
       - name: Verify executable and stage SD layout
@@ -48,8 +52,9 @@ jobs:
           cp runtime/FogNX.nro runtime/controller.ini package/switch/FogNX/
           cp runtime/LICENSE runtime/LICENSE-opensles runtime/CREDITS.txt runtime/RECOVERY.md package/
           cp recovery/FogNX-runtime-recovery.zip package/
+          cp recovery/hexdbd/prepare.py package/hexdbd-prepare.py
           cd package
-          sha256sum switch/FogNX/FogNX.nro FogNX-runtime-recovery.zip > SHA256SUMS.txt
+          sha256sum switch/FogNX/FogNX.nro FogNX-runtime-recovery.zip hexdbd-prepare.py > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FogNX-recovered-runtime
@@ -77,5 +82,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" FogNX-runtime-test.zip --clobber
           else
-            gh release create "$tag" FogNX-runtime-test.zip --target "$GITHUB_SHA" --prerelease --title "FogNX recovered runtime test ${GITHUB_SHA:0:7}" --notes "Recovered Android/Horizon runtime with local APKS installer. Based on Android Horizon NX by Aaronateataco. Complete recovered source and licenses are included. Compilation and host tests are not proof of original engine execution, rendering, login, cross-play or performance. No game files included. Free distribution only."
+            gh release create "$tag" FogNX-runtime-test.zip --target "$GITHUB_SHA" --prerelease --title "FogNX recovered runtime test ${GITHUB_SHA:0:7}" --notes "Recovered Android/Horizon runtime with local APKS installer and opt-in HexDBD local payload inspection (not a HexDBD installer or playable port). Based on Android Horizon NX by Aaronateataco. Complete recovered source and licenses are included. Compilation and host tests are not proof of original engine execution, rendering, login, cross-play or performance. No game files included. Free distribution only."
           fi
