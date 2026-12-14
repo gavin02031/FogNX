@@ -23,5 +23,11 @@ void fog_engine_input(FogEngineInput *out,const FogGamepad *pad,uint32_t sequenc
   }
   if(pad->released&bit)out->released|=1u<<i;
  }
- if(pad->connected)for(unsigned i=0;i<4;i++)out->axes[i]=bounded(pad->axes[i],-1,1);
+ /* Native libnx mapping is positive-up for stick Y; W3C Gamepad is
+  * positive-down. Convert both sticks at this ABI boundary.
+  */
+ if(pad->connected)for(unsigned i=0;i<4;i++){
+  float axis=bounded(pad->axes[i],-1,1);
+  out->axes[i]=(i&1u)?-axis:axis;
+ }
 }
