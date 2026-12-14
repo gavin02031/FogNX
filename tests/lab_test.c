@@ -21,7 +21,7 @@ int main(void){
  p.lx=32767;p.ly=0;fog_map_pad(&p,0,.15f,&g);assert(g.axes[0]>.999f && g.axes[1]==0);
  p.lx=-32768;p.ly=0;fog_map_pad(&p,0,.15f,&g);assert(g.axes[0]<-.999f && g.axes[1]==0);
  /* Deadzone input is clamped below one, so normalization never divides by zero. */
- p.lx=32767;p.ly=0;fog_map_pad(&p,0,1.0f,&g);assert(isfinite(g.axes[0]) && g.axes[0]==0);
+ p.lx=32767;p.ly=0;fog_map_pad(&p,0,1.0f,&g);assert(isfinite(g.axes[0]) && g.axes[0]>.999f);
  p.lx=0;p.ly=0;fog_map_pad(&p,0,.15f,&g);assert(g.axes[0]==0 && g.axes[1]==0);
  p.lx=32767;p.ly=32767;fog_map_pad(&p,0,.15f,&g);assert(fabsf(g.axes[0]-.70710678f)<.0001f);
  FogLab l;fog_lab_init(&l);fog_lab_step(&l,&g,.05f);assert(l.x>640 && l.y<345);
