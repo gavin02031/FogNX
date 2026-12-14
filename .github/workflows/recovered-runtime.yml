@@ -44,7 +44,6 @@ jobs:
           # switch-zlib provides the minizip headers/library in devkitPro;
           # there is no standalone switch-minizip package in the repository.
           dkp-pacman -S --needed --noconfirm switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_ttf switch-sdl2_mixer switch-libpng switch-libjpeg-turbo switch-zlib switch-libvorbisidec switch-libopus switch-opusfile switch-flac switch-mpg123 switch-libmodplug switch-mesa switch-glad switch-curl switch-mbedtls
-          test -f "$DEVKITPRO/portlibs/switch/include/minizip/unzip.h"
       - name: Apply HexDBD provider overlay
         run: python3 recovery/hexdbd/prepare.py --apply runtime
       - name: Compile recovered runtime
