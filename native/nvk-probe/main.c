@@ -15,7 +15,7 @@ static bool log_checkpoint(FILE *log){return fflush(log)==0&&!ferror(log);}
 #define D(name) PFN_vk##name name=(PFN_vk##name)GetDeviceProcAddr(device,"vk" #name); if(!name){fprintf(log,"missing=vk%s\n",#name);goto cleanup;}
 #define CHECK(expr) do{VkResult result_=(expr);fprintf(log,"%s=%d\n",#expr,(int)result_);if(!log_checkpoint(log)||result_!=VK_SUCCESS)goto cleanup;}while(0)
 static bool test(FILE *log,bool compute){
- if(fprintf(log,"stage=%s\n",compute?"compute":"transfer")<0||!log_checkpoint(log))goto cleanup;
+ if(fprintf(log,"stage=%s\n",compute?"compute":"transfer")<0||!log_checkpoint(log))return false;
  VkInstance instance=VK_NULL_HANDLE; VkDevice device=VK_NULL_HANDLE;
  VkBuffer buffer=VK_NULL_HANDLE,local=VK_NULL_HANDLE;VkDeviceMemory memory=VK_NULL_HANDLE,local_memory=VK_NULL_HANDLE;
  VkCommandPool pool=VK_NULL_HANDLE;VkFence fence=VK_NULL_HANDLE;
@@ -219,7 +219,7 @@ int main(void){
   consoleExit(NULL);return 1;
  }
  if(log){
- if(setvbuf(log,NULL,_IONBF,0)!=0){printf("Cannot configure SD log. GPU test disabled.\\n");fclose(log);consoleExit(NULL);return 1;}
+ if(setvbuf(log,NULL,_IONBF,0)!=0){printf("Cannot configure SD log. GPU test disabled.\n");fclose(log);consoleExit(NULL);return 1;}
  printf("FogNX 0.6.0: native Vulkan transfer and compute test\n");
  printf("Experimental driver: release A, then press A to run; PLUS to cancel.\n");
  consoleUpdate(NULL);
