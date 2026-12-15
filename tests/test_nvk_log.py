@@ -53,11 +53,11 @@ class NVKLogTests(unittest.TestCase):
 
 
     def test_accepts_transfer_failure_with_compute_skipped(self):
-        log = "stage=transfer\\nTRANSFER=FAIL\\nCOMPUTE=SKIPPED\\nRESULT=FAIL\\n"
+        log = "stage=transfer\nTRANSFER=FAIL\nCOMPUTE=SKIPPED\nRESULT=FAIL\n"
         self.assertEqual(verify_text(log), [])
 
     def test_rejects_compute_failure_after_transfer_failure(self):
-        log = "stage=transfer\\nTRANSFER=FAIL\\nCOMPUTE=FAIL\\nRESULT=FAIL\\n"
+        log = "stage=transfer\nTRANSFER=FAIL\nCOMPUTE=FAIL\nRESULT=FAIL\n"
         self.assertTrue(any("failed transfer requires" in e for e in verify_text(log)))
 
     def test_rejects_skipped_compute_after_successful_transfer(self):
@@ -65,7 +65,7 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("successful transfer must be followed" in e for e in verify_text(log)))
 
     def test_rejects_successful_transfer_without_readback(self):
-        log = GOOD.replace("verified_words=1024 coherent=1\\nTRANSFER=PASS", "TRANSFER=PASS", 1)
+        log = GOOD.replace("verified_words=1024 coherent=1\nTRANSFER=PASS", "TRANSFER=PASS", 1)
         self.assertTrue(any("two verified" in e for e in verify_text(log)))
 
     def test_rejects_result_pass_when_compute_failed(self):
