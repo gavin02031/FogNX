@@ -206,8 +206,18 @@ cleanup:
 int main(void){
  mkdir("sdmc:/switch/FogNX",0777);consoleInit(NULL);
  FILE *log=fopen("sdmc:/switch/FogNX/nvk-execution.txt","w");
- if(!log){printf("Cannot open SD log. No GPU work attempted.\n");}
- else{
+ if(!log){
+  printf("Cannot open SD log. GPU test disabled; no GPU work attempted.\n");
+  printf("Check SD access, then relaunch. Press PLUS to exit.\n");
+  PadState unavailable;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&unavailable);
+  while(appletMainLoop()){
+   padUpdate(&unavailable);
+   if(padGetButtonsDown(&unavailable)&HidNpadButton_Plus)break;
+   consoleUpdate(NULL);
+  }
+  consoleExit(NULL);return 1;
+ }
+ if(log){
  printf("FogNX 0.6.0: native Vulkan transfer and compute test\n");
  printf("Experimental driver: release A, then press A to run; PLUS to cancel.\n");
  consoleUpdate(NULL);
