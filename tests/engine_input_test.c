@@ -29,6 +29,11 @@ int main(void){
  p=(FogGamepad){.connected=false,.released=1u<<FOG_B,.buttons={[FOG_B]=1}};
  fog_engine_input(&e,&p,12,NAN);
  assert(!e.connected&&!e.held&&!e.pressed&&e.released==(1u<<1)&&e.delta_us==0&&e.axes[0]==0);
- fog_engine_input(&e,NULL,13,-1);assert(!e.connected&&!e.held&&e.sequence==13);
- puts("PASS: W3C button order, Y-axis polarity, analog buttons, edges, disconnect and clamping");
+ fog_engine_input(&e,NULL,13,-1);
+ assert(!e.connected&&!e.held&&!e.pressed&&!e.released&&e.sequence==13);
+ for(unsigned i=0;i<4;i++)assert(e.axes[i]==0);
+ for(unsigned i=0;i<FOG_INPUT_BUTTONS;i++)assert(e.buttons[i]==0);
+ /* A missing destination is a safe no-op, matching fog_map_pad's contract. */
+ fog_engine_input(NULL,&p,14,.016f);
+ puts("PASS: W3C mapping, polarity, edges, disconnect, null endpoints and clamping");
 }
