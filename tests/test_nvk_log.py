@@ -30,14 +30,14 @@ class NVKLogTests(unittest.TestCase):
         self.assertEqual(verify_text(GOOD), [])
 
     def test_accepts_user_cancel_before_probe(self):
-        self.assertEqual(verify_text("RESULT=CANCELLED\\n"), [])
+        self.assertEqual(verify_text("RESULT=CANCELLED\n"), [])
 
     def test_rejects_cancelled_log_with_gpu_activity(self):
-        bad = "stage=transfer\\nRESULT=CANCELLED\\n"
+        bad = "stage=transfer\nRESULT=CANCELLED\n"
         self.assertTrue(any("GPU execution records" in e for e in verify_text(bad)))
 
     def test_rejects_missing_compute_readback(self):
-        bad = GOOD.replace("verified_words=1024 coherent=1\\nCOMPUTE=PASS", "COMPUTE=PASS")
+        bad = GOOD.replace("verified_words=1024 coherent=1\nCOMPUTE=PASS", "COMPUTE=PASS")
         self.assertTrue(any("two verified" in e for e in verify_text(bad)))
 
     def test_rejects_pass_without_both_stages(self):
@@ -49,14 +49,14 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("fence waits" in e for e in verify_text(bad)))
 
     def test_rejects_duplicate_status(self):
-        self.assertTrue(any("exactly one" in e for e in verify_text(GOOD + "RESULT=PASS\\n")))
+        self.assertTrue(any("exactly one" in e for e in verify_text(GOOD + "RESULT=PASS\n")))
 
     def test_accepts_transfer_failure_with_compute_skipped(self):
-        log = "stage=transfer\\nTRANSFER=FAIL\\nCOMPUTE=SKIPPED\\nRESULT=FAIL\\n"
+        log = "stage=transfer\nTRANSFER=FAIL\nCOMPUTE=SKIPPED\nRESULT=FAIL\n"
         self.assertEqual(verify_text(log), [])
 
     def test_rejects_compute_failure_after_transfer_failure(self):
-        log = "stage=transfer\\nTRANSFER=FAIL\\nCOMPUTE=FAIL\\nRESULT=FAIL\\n"
+        log = "stage=transfer\nTRANSFER=FAIL\nCOMPUTE=FAIL\nRESULT=FAIL\n"
         self.assertTrue(any("failed transfer requires" in e for e in verify_text(log)))
 
     def test_rejects_skipped_compute_after_successful_transfer(self):
@@ -64,7 +64,7 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("successful transfer must be followed" in e for e in verify_text(log)))
 
     def test_rejects_successful_transfer_without_readback(self):
-        log = GOOD.replace("verified_words=1024 coherent=1\\nTRANSFER=PASS", "TRANSFER=PASS", 1)
+        log = GOOD.replace("verified_words=1024 coherent=1\nTRANSFER=PASS", "TRANSFER=PASS", 1)
         self.assertTrue(any("two verified" in e for e in verify_text(log)))
 
     def test_rejects_result_pass_when_compute_failed(self):
@@ -72,15 +72,15 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("RESULT must match" in e for e in verify_text(log)))
 
     def test_rejects_missing_transfer_stage_record(self):
-        log = GOOD.replace("stage=transfer\\n", "", 1)
+        log = GOOD.replace("stage=transfer\n", "", 1)
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
 
     def test_rejects_duplicate_compute_stage_record(self):
-        log = GOOD.replace("stage=compute\\n", "stage=compute\\nstage=compute\\n", 1)
+        log = GOOD.replace("stage=compute\n", "stage=compute\nstage=compute\n", 1)
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
 
     def test_rejects_compute_stage_when_transfer_failed(self):
-        log = "stage=transfer\\nstage=compute\\nTRANSFER=FAIL\\nCOMPUTE=SKIPPED\\nRESULT=FAIL\\n"
+        log = "stage=transfer\nstage=compute\nTRANSFER=FAIL\nCOMPUTE=SKIPPED\nRESULT=FAIL\n"
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
 
 
