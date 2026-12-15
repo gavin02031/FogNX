@@ -33,6 +33,33 @@ def verify_text(text: str) -> list[str]:
         else:
             values[key] = found[0]
 
+    transfer = values.get("TRANSFER")
+    compute = values.get("COMPUTE")
+    result = values.get("RESULT")
+
+    # Mirror the probe's control flow: compute runs only after a successful
+    # transfer. Reject status triples that the native program cannot produce.
+    if transfer == "FAIL":
+        if compute != "SKIPPED" or result != "FAIL":
+            errors.append("failed transfer requires COMPUTE=SKIPPED and RESULT=FAIL")
+        if re.search(r"^stage=compute$", text, re.MULTILINE):
+            errors.append("compute stage must not run after a failed transfer")
+    elif transfer == "PASS":
+        if compute == "SKIPPED":
+            errors.append("successful transfer must be followed by a compute attempt")
+        if compute in ("PASS", "FAIL") and result != compute:
+            errors.append("RESULT must match the compute outcome after successful transfer")
+
+    if transfer == "PASS":
+        if len(re.findall(r"^fence_result=0$", text, re.MULTILINE)) < 1:
+            errors.append("successful transfer requires a successful fence wait")
+        if len(re.findall(r"^verified_words=1024 coherent=[01]$", text, re.MULTILINE)) < 1:
+            errors.append("successful transfer requires a complete 1024-word readback")
+        if not re.search(r"^selected=.+ driver=\d+ queue=\d+$", text, re.MULTILINE):
+            errors.append("missing selected NVIDIA device record")
+        if not re.search(r"^candidate=.+ vendor=0x10de type=\d+ api=\d+$", text, re.MULTILINE):
+            errors.append("missing NVIDIA vendor identification")
+
     if values.get("TRANSFER") == "PASS" and values.get("COMPUTE") == "PASS":
         if values.get("RESULT") != "PASS":
             errors.append("successful stages require RESULT=PASS")
