@@ -3,6 +3,7 @@
 #include <string.h>
 static float bounded(float x,float lo,float hi){return isfinite(x)?fmaxf(lo,fminf(x,hi)):0;}
 void fog_engine_input(FogEngineInput *out,const FogGamepad *pad,uint32_t sequence,float dt){
+ if(!out)return;
  memset(out,0,sizeof(*out));
  out->abi_version=FOG_INPUT_ABI;out->byte_size=sizeof(*out);out->sequence=sequence;
  out->delta_us=(uint32_t)(bounded(dt,0,.05f)*1000000.f+.5f);
