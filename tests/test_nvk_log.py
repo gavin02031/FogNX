@@ -1,4 +1,10 @@
+import sys
 import unittest
+from pathlib import Path
+
+# The workflow executes this file directly (python3 tests/test_nvk_log.py),
+# which puts tests/ rather than the repository root on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.verify_nvk_log import verify_text
 
@@ -24,8 +30,7 @@ class NVKLogTests(unittest.TestCase):
         self.assertEqual(verify_text(GOOD), [])
 
     def test_rejects_missing_compute_readback(self):
-        bad = GOOD.replace("verified_words=1024 coherent=1\nCOMPUTE", "verified_words=1024 coherent=1\nCOMPUTE", 1)
-        bad = bad.replace("verified_words=1024 coherent=1\nCOMPUTE=PASS", "COMPUTE=PASS")
+        bad = GOOD.replace("verified_words=1024 coherent=1\nCOMPUTE=PASS", "COMPUTE=PASS")
         self.assertTrue(any("two verified" in e for e in verify_text(bad)))
 
     def test_rejects_pass_without_both_stages(self):
