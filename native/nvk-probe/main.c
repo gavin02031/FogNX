@@ -238,8 +238,14 @@ int main(void){
  bool transfer_logged=fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL")>=0&&log_checkpoint(log);
  if(!transfer_logged){printf("SD log write failed; compute stage disabled.\n");fclose(log);consoleExit(NULL);return 1;}
  bool compute=transfer&&test(log,true);
- fprintf(log,"COMPUTE=%s\nRESULT=%s\n",transfer?(compute?"PASS":"FAIL"):"SKIPPED",compute?"PASS":"FAIL");fclose(log);
- printf("%s\nSee /switch/FogNX/nvk-execution.txt\n",compute?"GPU transfer and compute passed":"GPU execution test failed");
+ bool final_logged=fprintf(log,"COMPUTE=%s\nRESULT=%s\n",transfer?(compute?"PASS":"FAIL"):"SKIPPED",compute?"PASS":"FAIL")>=0&&log_checkpoint(log);
+ int close_status=fclose(log);
+ if(!final_logged||close_status!=0){
+  printf("Final SD log could not be confirmed; GPU result is UNVERIFIED.\n");
+  compute=false;
+ }else{
+  printf("%s\nSee /switch/FogNX/nvk-execution.txt\n",compute?"GPU transfer and compute passed":"GPU execution test failed");
+ }
  }
  printf("Press PLUS to exit.\n");PadState pad;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&pad);
  while(appletMainLoop()){padUpdate(&pad);if(padGetButtonsDown(&pad)&HidNpadButton_Plus)break;consoleUpdate(NULL);}
