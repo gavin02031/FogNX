@@ -2,7 +2,6 @@ name: FogNX native NVK
 on:
   push:
     branches: [main]
-    paths: ['native/nvk-probe/**', 'scripts/fetch-nvk.sh', 'scripts/build-switch-zstd.sh', 'scripts/verify-nro.py', '.github/workflows/nvk.yml']
   workflow_dispatch:
 permissions:
   contents: read
