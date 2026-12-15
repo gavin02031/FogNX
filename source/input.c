@@ -10,8 +10,12 @@ static void stick(int32_t x,int32_t y,float dz,float *a,float *b){
  *a=u/len*mag; *b=v/len*mag;
 }
 void fog_map_pad(const FogRawPad *raw,uint32_t previous,float deadzone,FogGamepad *out){
- memset(out,0,sizeof(*out));out->connected=raw->connected;
+ if(!out)return;
+ memset(out,0,sizeof(*out));
  const uint32_t mask=(1u<<FOG_BUTTON_COUNT)-1u;
+ /* A missing HID sample is a disconnect: clear held state and emit releases. */
+ if(!raw){out->released=previous&mask;return;}
+ out->connected=raw->connected;
  uint32_t now=raw->connected?(raw->buttons&mask):0;
  out->pressed=now&~previous;out->released=(previous&mask)&~now;
  if(!raw->connected)return;
