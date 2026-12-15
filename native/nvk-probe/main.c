@@ -9,12 +9,13 @@
 
 extern VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInstance,const char *);
 #define WORDS 1024u
+static bool log_checkpoint(FILE *log){return fflush(log)==0&&!ferror(log);}
 #define PATTERN UINT32_C(0x464f474e)
 #define I(name) PFN_vk##name name=(PFN_vk##name)vk_icdGetInstanceProcAddr(instance,"vk" #name); if(!name){fprintf(log,"missing=vk%s\n",#name);goto cleanup;}
 #define D(name) PFN_vk##name name=(PFN_vk##name)GetDeviceProcAddr(device,"vk" #name); if(!name){fprintf(log,"missing=vk%s\n",#name);goto cleanup;}
-#define CHECK(expr) do{VkResult result_=(expr);fprintf(log,"%s=%d\n",#expr,(int)result_);fflush(log);if(result_!=VK_SUCCESS)goto cleanup;}while(0)
+#define CHECK(expr) do{VkResult result_=(expr);fprintf(log,"%s=%d\n",#expr,(int)result_);if(!log_checkpoint(log)||result_!=VK_SUCCESS)goto cleanup;}while(0)
 static bool test(FILE *log,bool compute){
- fprintf(log,"stage=%s\n",compute?"compute":"transfer");fflush(log);
+ if(fprintf(log,"stage=%s\n",compute?"compute":"transfer")<0||!log_checkpoint(log))goto cleanup;
  VkInstance instance=VK_NULL_HANDLE; VkDevice device=VK_NULL_HANDLE;
  VkBuffer buffer=VK_NULL_HANDLE,local=VK_NULL_HANDLE;VkDeviceMemory memory=VK_NULL_HANDLE,local_memory=VK_NULL_HANDLE;
  VkCommandPool pool=VK_NULL_HANDLE;VkFence fence=VK_NULL_HANDLE;
@@ -172,7 +173,7 @@ static bool test(FILE *log,bool compute){
  /* Treat a failed submission conservatively: completion is not proven. */
  submitted=true;CHECK(QueueSubmit(queue,1,&si,fence));
  VkResult waited=WaitForFences(device,1,&fence,VK_TRUE,UINT64_C(5000000000));
- fprintf(log,"fence_result=%d\n",(int)waited);fflush(log);
+ if(fprintf(log,"fence_result=%d\n",(int)waited)<0||!log_checkpoint(log))goto cleanup;
  if(waited!=VK_SUCCESS)goto cleanup;
  completed=true;
  if(!coherent)CHECK(InvalidateMappedMemoryRanges(device,1,&mr));
@@ -183,7 +184,7 @@ cleanup:
  /* Never wait indefinitely or destroy resources with unknown GPU ownership.
   * This one-shot probe intentionally retains them until process termination. */
  if(submitted&&!completed){
-  fprintf(log,"gpu_completion_unconfirmed_resources_retained\n");fflush(log);
+  (void)fprintf(log,"gpu_completion_unconfirmed_resources_retained\n");(void)log_checkpoint(log);
   printf("GPU completion unknown. Exit probe; reboot if the driver stalls.\n");
   return false;
  }
@@ -218,6 +219,7 @@ int main(void){
   consoleExit(NULL);return 1;
  }
  if(log){
+ if(setvbuf(log,NULL,_IONBF,0)!=0){printf("Cannot configure SD log. GPU test disabled.\\n");fclose(log);consoleExit(NULL);return 1;}
  printf("FogNX 0.6.0: native Vulkan transfer and compute test\n");
  printf("Experimental driver: release A, then press A to run; PLUS to cancel.\n");
  consoleUpdate(NULL);
@@ -231,9 +233,10 @@ int main(void){
   consoleUpdate(NULL);
  }
  if(!consent){fprintf(log,"RESULT=CANCELLED\n");fclose(log);consoleExit(NULL);return 0;}
- consoleUpdate(NULL);fprintf(log,"probe=nvk_execution_v4\n");fflush(log);
+ consoleUpdate(NULL);if(fprintf(log,"probe=nvk_execution_v4\n")<0||!log_checkpoint(log)){fclose(log);consoleExit(NULL);return 1;}
  bool transfer=test(log,false);
- fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL");fflush(log);
+ bool transfer_logged=fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL")>=0&&log_checkpoint(log);
+ if(!transfer_logged){printf("SD log write failed; compute stage disabled.\n");fclose(log);consoleExit(NULL);return 1;}
  bool compute=transfer&&test(log,true);
  fprintf(log,"COMPUTE=%s\nRESULT=%s\n",transfer?(compute?"PASS":"FAIL"):"SKIPPED",compute?"PASS":"FAIL");fclose(log);
  printf("%s\nSee /switch/FogNX/nvk-execution.txt\n",compute?"GPU transfer and compute passed":"GPU execution test failed");
