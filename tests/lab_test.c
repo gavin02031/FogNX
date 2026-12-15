@@ -27,7 +27,9 @@ int main(void){
  p.ly=32767;fog_map_pad(&p,0,.15f,&g);assert(g.axes[1]<-.999f);
  p.lx=32767;p.ly=0;fog_map_pad(&p,0,.15f,&g);assert(g.axes[0]>.999f && g.axes[1]==0);
  p.lx=-32768;p.ly=0;fog_map_pad(&p,0,.15f,&g);assert(g.axes[0]<-.999f && g.axes[1]==0);
- p.lx=32767;p.ly=0;fog_map_pad(&p,0,1.0f,&g);assert(isfinite(g.axes[0]) && g.axes[0]>.999f);
+ /* Deadzone 1.0 (and values above it) must mute all analog movement. */
+ p.lx=32767;p.ly=0;fog_map_pad(&p,0,1.0f,&g);assert(g.axes[0]==0 && g.axes[1]==0);
+ fog_map_pad(&p,0,2.0f,&g);assert(g.axes[0]==0 && g.axes[1]==0);
  p.lx=0;p.ly=0;fog_map_pad(&p,0,.15f,&g);assert(g.axes[0]==0 && g.axes[1]==0);
  p.lx=32767;p.ly=32767;fog_map_pad(&p,0,.15f,&g);assert(fabsf(g.axes[0]-.70710678f)<.0001f);
  FogLab l;fog_lab_init(&l);fog_lab_step(&l,&g,.05f);assert(l.x>640 && l.y<345);
@@ -35,5 +37,5 @@ int main(void){
  g.pressed=1u<<FOG_UP;for(int i=0;i<30;i++)fog_lab_step(&l,&g,.05f);assert(fabsf(l.deadzone-.4f)<.001f);
  g.connected=false;float x=l.x;fog_lab_step(&l,&g,.05f);assert(l.x==x);
  unsigned n=0;fog_lab_draw(&l,&g,count_rect,&n);assert(n>40);
- puts("PASS: mapping, edges, missing HID sample, radial clamp, simulation, role, disconnect and render commands");
+ puts("PASS: mapping, edges, missing HID sample, radial clamp, full deadzone, simulation, role, disconnect and render commands");
 }
