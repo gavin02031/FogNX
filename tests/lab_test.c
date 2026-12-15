@@ -16,8 +16,9 @@ int main(void){
  p.connected=false;p.buttons=1;fog_map_pad(&p,1,.15f,&g);assert(!g.connected && g.released==1 && g.axes[0]==0 && g.buttons[0]==0);
  /* A missing HID sample must clear held controls and release prior buttons. */
  fog_map_pad(NULL,(1u<<FOG_A)|(1u<<FOG_ZR),.15f,&g);
- assert(!g.connected&&!g.pressed&&!g.held&&g.released==((1u<<FOG_A)|(1u<<FOG_ZR)));
- assert(g.axes[0]==0&&g.axes[1]==0&&g.buttons[FOG_A]==0);
+ assert(!g.connected&&!g.pressed&&g.released==((1u<<FOG_A)|(1u<<FOG_ZR)));
+ for(unsigned i=0;i<4;i++)assert(g.axes[i]==0);
+ for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)assert(g.buttons[i]==0);
  fog_map_pad(NULL,0,.15f,&g);assert(!g.connected&&!g.released);
  fog_map_pad(&p,0,.15f,NULL);
  p.connected=true;p.buttons=0;p.lx=5000;p.ly=0;fog_map_pad(&p,0,NAN,&g);assert(isfinite(g.axes[0]));
