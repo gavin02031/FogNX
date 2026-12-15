@@ -20,9 +20,11 @@ void fog_map_pad(const FogRawPad *raw,uint32_t previous,float deadzone,FogGamepa
  out->pressed=now&~previous;out->released=(previous&mask)&~now;
  if(!raw->connected)return;
  for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)out->buttons[i]=(now&(1u<<i))?1.0f:0.0f;
- /* A full-scale deadzone is useful as an explicit input mute; do not silently
-  * reduce it, otherwise callers asking for 1.0 still receive movement. */
+ /* A full-scale deadzone is an explicit analog mute. Return before radial
+  * rescaling: diagonal input can have length > 1 and would otherwise divide
+  * by zero when dz == 1. Digital buttons remain available. */
  float dz=isfinite(deadzone)?clamp(deadzone,0,1):.15f;
+ if(dz>=1.0f)return;
  stick(raw->lx,raw->ly,dz,&out->axes[0],&out->axes[1]);
  stick(raw->rx,raw->ry,dz,&out->axes[2],&out->axes[3]);
 }
