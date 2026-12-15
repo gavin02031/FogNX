@@ -34,7 +34,16 @@ Added a dedicated GitHub Actions NVK build using a pinned, checksum-verified ups
 After a push to main, successful host tests and CPU Switch compilation, CI validates the NRO header and packages the diagnostic NRO with its installation path, README and checksum into a commit-specific prerelease ZIP. SDL and NVK builds remain separate artifacts. See https://github.com/gavin02031/FogNX/releases and /actions. This is a hardware-test package, not DBD. No build or hardware PASS is assumed from configuration alone.
 
 ## v0.6.0 — GPU shader execution
-The native NVK probe now retains the transfer test and, if successful, dispatches a GLSL compute shader on a compute-capable NVIDIA queue. Verifies 1024 independent results against i*3+7. Logs TRANSFER and COMPUTE separately to /switch/FogNX/nvk-execution.txt. The CPU/SDL baseline remains v0.5.0. No hardware or build PASS has been established.
+The native NVK probe retains the transfer test and, if successful, dispatches a GLSL compute shader on a compute-capable NVIDIA queue. Verifies 1024 independent results against i*3+7. Logs TRANSFER and COMPUTE separately to /switch/FogNX/nvk-execution.txt. The CPU/SDL baseline remains v0.5.0. No hardware or build PASS is assumed from source configuration alone.
+
+## Validate Switch hardware evidence
+After running `FogNX-NVK.nro`, copy `sdmc:/switch/FogNX/nvk-execution.txt` to a computer and run:
+
+```sh
+python3 scripts/verify-nvk-log.py nvk-execution.txt
+```
+
+The validator requires exactly one final status for each stage, two successful fence waits, two complete 1024-word readbacks, and an identified NVIDIA device. It rejects contradictory or incomplete logs. This checks internal consistency only; it cannot authenticate the log or prove which physical console produced it.
 
 ## Independent SDL test downloads
-Successful SDL builds and host tests now publish FogNX-GPU.zip as a separate commit-specific prerelease. This provides an accelerated graphics fallback for hardware testing if the experimental NVK build fails. Manual main-branch workflow dispatch also publishes the baseline and SDL packages; reruns restore missing release assets. Neither package proves hardware execution until tested on a Switch.
+Successful SDL builds and host tests publish FogNX-GPU.zip as a separate commit-specific prerelease. This provides an accelerated graphics fallback for hardware testing if the experimental NVK build fails. Manual main-branch workflow dispatch also publishes baseline and SDL packages; reruns restore missing release assets. Neither package proves hardware execution until tested on a Switch.

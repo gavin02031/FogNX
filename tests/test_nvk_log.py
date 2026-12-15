@@ -1,0 +1,44 @@
+import unittest
+
+from scripts.verify_nvk_log import verify_text
+
+
+GOOD = """stage=transfer
+candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304
+selected=Switch NVIDIA driver=1 queue=0
+fence_result=0
+verified_words=1024 coherent=1
+TRANSFER=PASS
+stage=compute
+candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304
+selected=Switch NVIDIA driver=1 queue=0
+fence_result=0
+verified_words=1024 coherent=1
+COMPUTE=PASS
+RESULT=PASS
+"""
+
+
+class NVKLogTests(unittest.TestCase):
+    def test_accepts_complete_success_log(self):
+        self.assertEqual(verify_text(GOOD), [])
+
+    def test_rejects_missing_compute_readback(self):
+        bad = GOOD.replace("verified_words=1024 coherent=1\nCOMPUTE", "verified_words=1024 coherent=1\nCOMPUTE", 1)
+        bad = bad.replace("verified_words=1024 coherent=1\nCOMPUTE=PASS", "COMPUTE=PASS")
+        self.assertTrue(any("two verified" in e for e in verify_text(bad)))
+
+    def test_rejects_pass_without_both_stages(self):
+        bad = GOOD.replace("TRANSFER=PASS", "TRANSFER=FAIL")
+        self.assertTrue(verify_text(bad))
+
+    def test_rejects_failed_fence(self):
+        bad = GOOD.replace("fence_result=0", "fence_result=2", 1)
+        self.assertTrue(any("fence waits" in e for e in verify_text(bad)))
+
+    def test_rejects_duplicate_status(self):
+        self.assertTrue(any("exactly one" in e for e in verify_text(GOOD + "RESULT=PASS\n")))
+
+
+if __name__ == "__main__":
+    unittest.main()
