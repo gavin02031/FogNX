@@ -12,13 +12,26 @@ def verify_text(text: str) -> list[str]:
         "COMPUTE": r"^COMPUTE=(PASS|FAIL|SKIPPED)$",
         "RESULT": r"^RESULT=(PASS|FAIL|CANCELLED)$",
     }
+    matches = {key: re.findall(pattern, text, re.MULTILINE)
+               for key, pattern in patterns.items()}
+
+    # A user can cancel before the probe starts. That path intentionally
+    # writes only RESULT=CANCELLED; it must not be mistaken for a malformed
+    # or successful hardware run.
+    if matches["RESULT"] == ["CANCELLED"]:
+        if matches["TRANSFER"] or matches["COMPUTE"]:
+            errors.append("cancelled run must not contain transfer/compute status")
+        if re.search(r"^(stage=|fence_result=|verified_words=|candidate=|selected=)",
+                     text, re.MULTILINE):
+            errors.append("cancelled run unexpectedly contains GPU execution records")
+        return errors
+
     values = {}
-    for key, pattern in patterns.items():
-        matches = re.findall(pattern, text, re.MULTILINE)
-        if len(matches) != 1:
-            errors.append(f"{key}: expected exactly one status line, found {len(matches)}")
+    for key, found in matches.items():
+        if len(found) != 1:
+            errors.append(f"{key}: expected exactly one status line, found {len(found)}")
         else:
-            values[key] = matches[0]
+            values[key] = found[0]
 
     if values.get("TRANSFER") == "PASS" and values.get("COMPUTE") == "PASS":
         if values.get("RESULT") != "PASS":
@@ -51,7 +64,7 @@ def main() -> int:
         for error in errors:
             print(f"FAIL: {error}")
         return 1
-    print("PASS: log is internally consistent with a completed NVIDIA transfer and compute test")
+    print("PASS: log is internally consistent with the reported NVK outcome")
     print("This validates log consistency only; it does not authenticate log provenance or hardware.")
     return 0
 

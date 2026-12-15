@@ -29,6 +29,13 @@ class NVKLogTests(unittest.TestCase):
     def test_accepts_complete_success_log(self):
         self.assertEqual(verify_text(GOOD), [])
 
+    def test_accepts_user_cancel_before_probe(self):
+        self.assertEqual(verify_text("RESULT=CANCELLED\n"), [])
+
+    def test_rejects_cancelled_log_with_gpu_activity(self):
+        bad = "stage=transfer\nRESULT=CANCELLED\n"
+        self.assertTrue(any("GPU execution records" in e for e in verify_text(bad)))
+
     def test_rejects_missing_compute_readback(self):
         bad = GOOD.replace("verified_words=1024 coherent=1\nCOMPUTE=PASS", "COMPUTE=PASS")
         self.assertTrue(any("two verified" in e for e in verify_text(bad)))

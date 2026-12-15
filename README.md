@@ -40,10 +40,10 @@ The native NVK probe retains the transfer test and, if successful, dispatches a 
 After running `FogNX-NVK.nro`, copy `sdmc:/switch/FogNX/nvk-execution.txt` to a computer and run:
 
 ```sh
-python3 scripts/verify-nvk-log.py nvk-execution.txt
+python3 scripts/verify_nvk_log.py nvk-execution.txt
 ```
 
-The validator requires exactly one final status for each stage, two successful fence waits, two complete 1024-word readbacks, and an identified NVIDIA device. It rejects contradictory or incomplete logs. This checks internal consistency only; it cannot authenticate the log or prove which physical console produced it.
+The validator requires exactly one final status for each executed stage, two successful fence waits, two complete 1024-word readbacks, and an identified NVIDIA device for a successful run. A user cancellation before GPU execution is accepted as `RESULT=CANCELLED`; it is not a hardware pass. The validator rejects contradictory or incomplete logs. This checks internal consistency only; it cannot authenticate the log or prove which physical console produced it.
 
 ## Independent SDL test downloads
 Successful SDL builds and host tests publish FogNX-GPU.zip as a separate commit-specific prerelease. This provides an accelerated graphics fallback for hardware testing if the experimental NVK build fails. Manual main-branch workflow dispatch also publishes baseline and SDL packages; reruns restore missing release assets. Neither package proves hardware execution until tested on a Switch.
