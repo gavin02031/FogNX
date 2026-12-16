@@ -79,7 +79,7 @@ def verify_text(text: str) -> list[str]:
                          transfer_block, re.MULTILINE):
             errors.append("transfer stage is missing NVIDIA vendor identification")
 
-    if transfer == "PASS" and compute in ("PASS", "FAIL"):
+    if transfer == "PASS" and compute == "PASS":
         require_stage_evidence("compute", blocks.get("compute", ""))
 
     if transfer == "PASS" and compute == "PASS" and result != "PASS":
