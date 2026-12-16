@@ -205,6 +205,7 @@ cleanup:
  return ok;
 }
 int main(void){
+ bool probe_success=false;
  mkdir("sdmc:/switch/FogNX",0777);consoleInit(NULL);
  FILE *log=fopen("sdmc:/switch/FogNX/nvk-execution.txt","w");
  if(!log){
@@ -244,10 +245,11 @@ int main(void){
   printf("Final SD log could not be confirmed; GPU result is UNVERIFIED.\n");
   compute=false;
  }else{
+  probe_success=compute;
   printf("%s\nSee /switch/FogNX/nvk-execution.txt\n",compute?"GPU transfer and compute passed":"GPU execution test failed");
  }
  }
  printf("Press PLUS to exit.\n");PadState pad;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&pad);
  while(appletMainLoop()){padUpdate(&pad);if(padGetButtonsDown(&pad)&HidNpadButton_Plus)break;consoleUpdate(NULL);}
- consoleExit(NULL);return 0;
+ consoleExit(NULL);return probe_success ? 0 : 1;
 }
