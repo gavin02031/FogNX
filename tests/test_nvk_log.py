@@ -99,5 +99,19 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("compute stage requires exactly one" in e for e in verify_text(log)))
 
 
+    def test_rejects_compute_success_without_device_identity(self):
+        log = GOOD.replace("candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\\nselected=Switch NVIDIA driver=1 queue=0\\n",
+                           "", 1)
+        self.assertTrue(any("compute stage requires exactly one selected NVIDIA device" in e
+                            or "compute stage is missing NVIDIA vendor" in e
+                            for e in verify_text(log)))
+
+    def test_rejects_compute_success_on_different_device(self):
+        log = GOOD.replace("selected=Switch NVIDIA driver=1 queue=0",
+                           "selected=Different NVIDIA driver=2 queue=0", 1)
+        self.assertTrue(any("selected different NVIDIA devices or drivers" in e
+                            for e in verify_text(log)))
+
+
 if __name__ == "__main__":
     unittest.main()

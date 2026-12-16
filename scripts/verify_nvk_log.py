@@ -69,18 +69,31 @@ def verify_text(text: str) -> list[str]:
         if "mismatch=" in block or "gpu_completion_unconfirmed_resources_retained" in block:
             errors.append(f"{name} stage contains a GPU verification or completion failure")
 
+    selected_records = {}
+
+    def require_nvidia_device(name: str, block: str) -> None:
+        selected = re.findall(r"^selected=(.+) driver=(\\d+) queue=\\d+$",
+                              block, re.MULTILINE)
+        if len(selected) != 1:
+            errors.append(f"{name} stage requires exactly one selected NVIDIA device record")
+        else:
+            selected_records[name] = selected[0]
+        if not re.search(r"^candidate=.+ vendor=0x10de type=\\d+ api=\\d+$",
+                         block, re.MULTILINE):
+            errors.append(f"{name} stage is missing NVIDIA vendor identification")
+
     if transfer == "PASS":
         transfer_block = blocks.get("transfer", "")
         require_stage_evidence("transfer", transfer_block)
-        if not re.search(r"^selected=.+ driver=\d+ queue=\d+$",
-                         transfer_block, re.MULTILINE):
-            errors.append("transfer stage is missing selected NVIDIA device record")
-        if not re.search(r"^candidate=.+ vendor=0x10de type=\d+ api=\d+$",
-                         transfer_block, re.MULTILINE):
-            errors.append("transfer stage is missing NVIDIA vendor identification")
+        require_nvidia_device("transfer", transfer_block)
 
     if transfer == "PASS" and compute == "PASS":
-        require_stage_evidence("compute", blocks.get("compute", ""))
+        compute_block = blocks.get("compute", "")
+        require_stage_evidence("compute", compute_block)
+        require_nvidia_device("compute", compute_block)
+        if ("transfer" in selected_records and "compute" in selected_records
+                and selected_records["transfer"] != selected_records["compute"]):
+            errors.append("transfer and compute stages selected different NVIDIA devices or drivers")
 
     if transfer == "PASS" and compute == "PASS" and result != "PASS":
         errors.append("successful stages require RESULT=PASS")
