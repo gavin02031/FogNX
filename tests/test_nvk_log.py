@@ -112,6 +112,16 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("selected different NVIDIA devices or drivers" in e
                             for e in verify_text(log)))
 
+    def test_rejects_selected_device_not_in_nvidia_candidates(self):
+        log = GOOD.replace("selected=Switch NVIDIA", "selected=Other Adapter", 1)
+        self.assertTrue(any("selected device is not identified" in e
+                            for e in verify_text(log)))
+
+    def test_rejects_cpu_nvidia_candidate_as_selected_gpu(self):
+        log = GOOD.replace("type=2 api=4194304", "type=4 api=4194304", 1)
+        self.assertTrue(any("selected device is not identified" in e
+                            for e in verify_text(log)))
+
 
 if __name__ == "__main__":
     unittest.main()
