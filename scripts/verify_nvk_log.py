@@ -72,15 +72,29 @@ def verify_text(text: str) -> list[str]:
     selected_records = {}
 
     def require_nvidia_device(name: str, block: str) -> None:
-        selected = re.findall(r"^selected=(.+) driver=(\d+) queue=\d+$",
+        selected = re.findall(r"^selected=(.+) driver=(\\d+) queue=\\d+$",
                               block, re.MULTILINE)
         if len(selected) != 1:
             errors.append(f"{name} stage requires exactly one selected NVIDIA device record")
-        else:
-            selected_records[name] = selected[0]
-        if not re.search(r"^candidate=.+ vendor=0x10de type=\d+ api=\d+$",
-                         block, re.MULTILINE):
-            errors.append(f"{name} stage is missing NVIDIA vendor identification")
+            return
+
+        selected_name, driver = selected[0]
+        selected_records[name] = (selected_name, driver)
+
+        # The probe prints every physical-device candidate before selecting one.
+        # Merely finding *some* NVIDIA candidate is insufficient: a malformed
+        # or contradictory log could otherwise pair a non-NVIDIA selected
+        # device with an unrelated NVIDIA candidate.
+        candidates = re.findall(
+            r"^candidate=(.+) vendor=0x([0-9a-fA-F]+) type=(\\d+) api=(\\d+)$",
+            block, re.MULTILINE)
+        matching = [candidate for candidate in candidates
+                    if candidate[0] == selected_name
+                    and int(candidate[1], 16) == 0x10DE
+                    and int(candidate[2]) != 4]  # VK_PHYSICAL_DEVICE_TYPE_CPU
+        if not matching:
+            errors.append(
+                f"{name} selected device is not identified as a non-CPU NVIDIA candidate")
 
     if transfer == "PASS":
         transfer_block = blocks.get("transfer", "")
