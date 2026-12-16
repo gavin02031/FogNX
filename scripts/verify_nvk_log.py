@@ -72,7 +72,7 @@ def verify_text(text: str) -> list[str]:
     selected_records = {}
 
     def require_nvidia_device(name: str, block: str) -> None:
-        selected = re.findall(r"^selected=(.+) driver=(\\d+) queue=\\d+$",
+        selected = re.findall(r"^selected=(.+) driver=(\d+) queue=\d+$",
                               block, re.MULTILINE)
         if len(selected) != 1:
             errors.append(f"{name} stage requires exactly one selected NVIDIA device record")
@@ -86,7 +86,7 @@ def verify_text(text: str) -> list[str]:
         # or contradictory log could otherwise pair a non-NVIDIA selected
         # device with an unrelated NVIDIA candidate.
         candidates = re.findall(
-            r"^candidate=(.+) vendor=0x([0-9a-fA-F]+) type=(\\d+) api=(\\d+)$",
+            r"^candidate=(.+) vendor=0x([0-9a-fA-F]+) type=(\d+) api=(\d+)$",
             block, re.MULTILINE)
         matching = [candidate for candidate in candidates
                     if candidate[0] == selected_name
