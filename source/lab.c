@@ -2,8 +2,10 @@
 #include <math.h>
 static float clamp(float v,float lo,float hi){return fmaxf(lo,fminf(v,hi));}
 static uint32_t rgb(unsigned r,unsigned g,unsigned b){return 0xff000000u|(b<<16)|(g<<8)|r;}
-void fog_lab_init(FogLab *s){*s=(FogLab){.x=640,.y=345,.deadzone=.15f};}
+void fog_lab_init(FogLab *s){if(!s)return;*s=(FogLab){.x=640,.y=345,.deadzone=.15f};}
 void fog_lab_step(FogLab *s,const FogGamepad *p,float dt){
+ /* Public runtime boundary: absent state/input is a no-op, never a crash. */
+ if(!s||!p)return;
  dt=isfinite(dt)?clamp(dt,0,.05f):0;
  if(!p->connected)return;
  for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)if(p->buttons[i]>.5f)s->seen|=1u<<i;
@@ -27,6 +29,8 @@ static void label(FogRect r,void *ctx,int x,int y,int scale,const char *s,uint32
  }
 }
 void fog_lab_draw(const FogLab *s,const FogGamepad *g,FogRect r,void *c){
+ /* A missing renderer callback or model/input must not dereference state. */
+ if(!s||!g||!r)return;
  uint32_t accent=s->killer?rgb(212,68,77):rgb(96,190,160),ink=rgb(222,226,230);
  r(c,0,0,FOG_W,FOG_H,rgb(15,19,23));
  r(c,0,0,FOG_W,92,rgb(24,30,36));

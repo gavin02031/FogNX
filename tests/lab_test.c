@@ -41,5 +41,11 @@ int main(void){
  g.pressed=1u<<FOG_UP;for(int i=0;i<30;i++)fog_lab_step(&l,&g,.05f);assert(fabsf(l.deadzone-.4f)<.001f);
  g.connected=false;float x=l.x;fog_lab_step(&l,&g,.05f);assert(l.x==x);
  unsigned n=0;fog_lab_draw(&l,&g,count_rect,&n);assert(n>40);
- puts("PASS: mapping, edges, missing HID sample, radial clamp, cardinal/diagonal full deadzone, simulation, role, disconnect and render commands");
+ /* Public model/render boundaries are safe on absent dependencies. */
+ float stable_x=l.x,stable_y=l.y;fog_lab_step(NULL,&g,.016f);fog_lab_step(&l,NULL,.016f);
+ assert(l.x==stable_x && l.y==stable_y);
+ fog_lab_init(NULL);
+ fog_lab_draw(NULL,&g,count_rect,&n);fog_lab_draw(&l,NULL,count_rect,&n);
+ fog_lab_draw(&l,&g,NULL,&n);assert(n>40);
+ puts("PASS: mapping, edges, missing HID sample, radial clamp, full deadzone, null-safe model/render boundaries, simulation, role, disconnect and render commands");
 }
