@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include "fog_compute_spv.h"
+#include "probe_result.h"
 
 extern VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInstance,const char *);
 #define WORDS 1024u
@@ -205,7 +206,7 @@ cleanup:
  return ok;
 }
 int main(void){
- bool probe_success=false;
+ int probe_exit_code=1;
  mkdir("sdmc:/switch/FogNX",0777);consoleInit(NULL);
  FILE *log=fopen("sdmc:/switch/FogNX/nvk-execution.txt","w");
  if(!log){
@@ -245,11 +246,11 @@ int main(void){
   printf("Final SD log could not be confirmed; GPU result is UNVERIFIED.\n");
   compute=false;
  }else{
-  probe_success=compute;
+  probe_exit_code=fog_nvk_probe_exit_code(consent,final_logged&&close_status==0,compute);
   printf("%s\nSee /switch/FogNX/nvk-execution.txt\n",compute?"GPU transfer and compute passed":"GPU execution test failed");
  }
  }
  printf("Press PLUS to exit.\n");PadState pad;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&pad);
  while(appletMainLoop()){padUpdate(&pad);if(padGetButtonsDown(&pad)&HidNpadButton_Plus)break;consoleUpdate(NULL);}
- consoleExit(NULL);return probe_success ? 0 : 1;
+ consoleExit(NULL);return probe_exit_code;
 }

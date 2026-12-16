@@ -11,3 +11,4 @@ jobs:
       - run: cc -std=c11 -Wall -Wextra -Werror -Isource source/engine_input.c tests/engine_input_test.c -lm -o /tmp/fognx-engine-input && /tmp/fognx-engine-input
       - run: python3 tests/test_nro.py
       - run: python3 tests/test_nvk_log.py
+      - run: cc -std=c11 -Wall -Wextra -Werror -Inative/nvk-probe tests/probe_result_test.c -o /tmp/fognx-probe-result && /tmp/fognx-probe-result
