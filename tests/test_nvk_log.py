@@ -80,7 +80,7 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
 
     def test_rejects_duplicate_compute_stage_record(self):
-        log = GOOD.replace("stage=compute\\n", "stage=compute\\nstage=compute\\n", 1)
+        log = GOOD.replace("stage=compute\n", "stage=compute\nstage=compute\n", 1)
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
 
     def test_rejects_compute_stage_when_transfer_failed(self):
