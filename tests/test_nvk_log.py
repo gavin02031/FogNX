@@ -100,8 +100,8 @@ class NVKLogTests(unittest.TestCase):
 
 
     def test_rejects_compute_success_without_device_identity(self):
-        log = GOOD.replace("candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\\nselected=Switch NVIDIA driver=1 queue=0\\n",
-                           "", 1)
+        log = GOOD.replace("stage=compute\\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\\nselected=Switch NVIDIA driver=1 queue=0\\n",
+                           "stage=compute", 1)
         self.assertTrue(any("compute stage requires exactly one selected NVIDIA device" in e
                             or "compute stage is missing NVIDIA vendor" in e
                             for e in verify_text(log)))
