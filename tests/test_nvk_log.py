@@ -80,7 +80,7 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
 
     def test_rejects_duplicate_compute_stage_record(self):
-        log = GOOD.replace("stage=compute\n", "stage=compute\nstage=compute\n", 1)
+        log = GOOD.replace("stage=compute\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\nselected=Switch NVIDIA driver=1 queue=0\n",
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
 
     def test_rejects_compute_stage_when_transfer_failed(self):
