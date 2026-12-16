@@ -68,7 +68,7 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("transfer stage requires exactly one complete" in e for e in verify_text(log)))
 
     def test_accepts_compute_failure_without_success_evidence(self):
-        log = "stage=transfer\\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\\nselected=Switch NVIDIA driver=1 queue=0\\nfence_result=0\\nverified_words=1024 coherent=1\\nTRANSFER=PASS\\nstage=compute\\nCOMPUTE=FAIL\\nRESULT=FAIL\\n"
+        log = "stage=transfer\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\nselected=Switch NVIDIA driver=1 queue=0\nfence_result=0\nverified_words=1024 coherent=1\nTRANSFER=PASS\nstage=compute\nCOMPUTE=FAIL\nRESULT=FAIL\n"
         self.assertEqual(verify_text(log), [])
 
     def test_rejects_result_pass_when_compute_failed(self):
