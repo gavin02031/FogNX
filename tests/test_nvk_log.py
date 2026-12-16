@@ -38,7 +38,7 @@ class NVKLogTests(unittest.TestCase):
 
     def test_rejects_missing_compute_readback(self):
         bad = GOOD.replace("verified_words=1024 coherent=1\nCOMPUTE=PASS", "COMPUTE=PASS")
-        self.assertTrue(any("two verified" in e for e in verify_text(bad)))
+        self.assertTrue(any("compute stage requires exactly one complete" in e for e in verify_text(bad)))
 
     def test_rejects_pass_without_both_stages(self):
         bad = GOOD.replace("TRANSFER=PASS", "TRANSFER=FAIL")
@@ -46,7 +46,7 @@ class NVKLogTests(unittest.TestCase):
 
     def test_rejects_failed_fence(self):
         bad = GOOD.replace("fence_result=0", "fence_result=2", 1)
-        self.assertTrue(any("fence waits" in e for e in verify_text(bad)))
+        self.assertTrue(any("transfer stage requires exactly one successful fence" in e for e in verify_text(bad)))
 
     def test_rejects_duplicate_status(self):
         self.assertTrue(any("exactly one" in e for e in verify_text(GOOD + "RESULT=PASS\n")))
@@ -65,7 +65,7 @@ class NVKLogTests(unittest.TestCase):
 
     def test_rejects_successful_transfer_without_readback(self):
         log = GOOD.replace("verified_words=1024 coherent=1\nTRANSFER=PASS", "TRANSFER=PASS", 1)
-        self.assertTrue(any("two verified" in e for e in verify_text(log)))
+        self.assertTrue(any("transfer stage requires exactly one complete" in e for e in verify_text(log)))
 
     def test_rejects_result_pass_when_compute_failed(self):
         log = GOOD.replace("COMPUTE=PASS", "COMPUTE=FAIL")
@@ -82,6 +82,17 @@ class NVKLogTests(unittest.TestCase):
     def test_rejects_compute_stage_when_transfer_failed(self):
         log = "stage=transfer\nstage=compute\nTRANSFER=FAIL\nCOMPUTE=SKIPPED\nRESULT=FAIL\n"
         self.assertTrue(any("stage trace mismatch" in e for e in verify_text(log)))
+
+    def test_rejects_compute_evidence_substituting_for_transfer(self):
+        # Two good-looking readbacks in compute must not satisfy transfer.
+        log = GOOD.replace("fence_result=0\nverified_words=1024 coherent=1\nTRANSFER=PASS",
+                           "TRANSFER=PASS", 1)
+        self.assertTrue(any("transfer stage requires exactly one" in e for e in verify_text(log)))
+
+    def test_rejects_transfer_evidence_substituting_for_compute(self):
+        log = GOOD.replace("fence_result=0\nverified_words=1024 coherent=1\nCOMPUTE=PASS",
+                           "COMPUTE=PASS", 1)
+        self.assertTrue(any("compute stage requires exactly one" in e for e in verify_text(log)))
 
 
 if __name__ == "__main__":

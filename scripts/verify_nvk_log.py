@@ -35,14 +35,21 @@ def verify_text(text: str) -> list[str]:
     compute = values.get("COMPUTE")
     result = values.get("RESULT")
 
-    # The native probe logs each stage before doing any work in that stage.
-    # Validate this trace as well as the final status triple.
-    stages = re.findall(r"^stage=(.*)$", text, re.MULTILINE)
+    # Associate evidence with the stage that produced it. Aggregate counts are
+    # insufficient: two compute readbacks must never be allowed to stand in for
+    # a missing transfer readback (or vice versa).
+    stage_matches = list(re.finditer(r"^stage=(transfer|compute)$", text, re.MULTILINE))
+    stages = [match.group(1) for match in stage_matches]
     expected_stages = (["transfer"] if transfer in ("PASS", "FAIL") else [])
     if transfer == "PASS" and compute in ("PASS", "FAIL"):
         expected_stages.append("compute")
     if stages != expected_stages:
         errors.append(f"stage trace mismatch: expected {expected_stages}, found {stages}")
+
+    blocks = {}
+    for index, match in enumerate(stage_matches):
+        end = stage_matches[index + 1].start() if index + 1 < len(stage_matches) else len(text)
+        blocks[match.group(1)] = text[match.end():end]
 
     # Compute is only entered after a successful transfer.
     if transfer == "FAIL":
@@ -54,26 +61,30 @@ def verify_text(text: str) -> list[str]:
         if compute in ("PASS", "FAIL") and result != compute:
             errors.append("RESULT must match the compute outcome after successful transfer")
 
-    if transfer == "PASS":
-        if len(re.findall(r"^fence_result=0$", text, re.MULTILINE)) < 1:
-            errors.append("successful transfer requires a successful fence wait")
-        if len(re.findall(r"^verified_words=1024 coherent=[01]$", text, re.MULTILINE)) < 1:
-            errors.append("successful transfer requires a complete 1024-word readback")
-        if not re.search(r"^selected=.+ driver=\d+ queue=\d+$", text, re.MULTILINE):
-            errors.append("missing selected NVIDIA device record")
-        if not re.search(r"^candidate=.+ vendor=0x10de type=\d+ api=\d+$", text, re.MULTILINE):
-            errors.append("missing NVIDIA vendor identification")
+    def require_stage_evidence(name: str, block: str) -> None:
+        if len(re.findall(r"^fence_result=0$", block, re.MULTILINE)) != 1:
+            errors.append(f"{name} stage requires exactly one successful fence wait")
+        if len(re.findall(r"^verified_words=1024 coherent=[01]$", block, re.MULTILINE)) != 1:
+            errors.append(f"{name} stage requires exactly one complete 1024-word readback")
+        if "mismatch=" in block or "gpu_completion_unconfirmed_resources_retained" in block:
+            errors.append(f"{name} stage contains a GPU verification or completion failure")
 
-    if transfer == "PASS" and compute == "PASS":
-        if result != "PASS":
-            errors.append("successful stages require RESULT=PASS")
-        if len(re.findall(r"^verified_words=1024 coherent=[01]$", text, re.MULTILINE)) != 2:
-            errors.append("expected two verified 1024-word readbacks")
-        if len(re.findall(r"^fence_result=0$", text, re.MULTILINE)) != 2:
-            errors.append("expected two successful fence waits")
-        if "mismatch=" in text or "gpu_completion_unconfirmed_resources_retained" in text:
-            errors.append("log contains a GPU verification or completion failure")
-    elif result == "PASS":
+    if transfer == "PASS":
+        transfer_block = blocks.get("transfer", "")
+        require_stage_evidence("transfer", transfer_block)
+        if not re.search(r"^selected=.+ driver=\d+ queue=\d+$",
+                         transfer_block, re.MULTILINE):
+            errors.append("transfer stage is missing selected NVIDIA device record")
+        if not re.search(r"^candidate=.+ vendor=0x10de type=\d+ api=\d+$",
+                         transfer_block, re.MULTILINE):
+            errors.append("transfer stage is missing NVIDIA vendor identification")
+
+    if transfer == "PASS" and compute in ("PASS", "FAIL"):
+        require_stage_evidence("compute", blocks.get("compute", ""))
+
+    if transfer == "PASS" and compute == "PASS" and result != "PASS":
+        errors.append("successful stages require RESULT=PASS")
+    elif result == "PASS" and (transfer != "PASS" or compute != "PASS"):
         errors.append("RESULT=PASS requires both TRANSFER=PASS and COMPUTE=PASS")
     return errors
 
