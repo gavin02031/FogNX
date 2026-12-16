@@ -12,3 +12,30 @@ jobs:
       - run: python3 tests/test_nro.py
       - run: python3 tests/test_nvk_log.py
       - run: cc -std=c11 -Wall -Wextra -Werror -Inative/nvk-probe tests/probe_result_test.c -o /tmp/fognx-probe-result && /tmp/fognx-probe-result
+
+  # Keep the actual libnx application build separate from host-only tests and
+  # the experimental NVK probe. This catches Horizon API/linker regressions
+  # and publishes the stock framebuffer NRO for real-console testing.
+  switch-nro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libnx toolchain
+        run: |
+          dkp-pacman -Sy --needed --noconfirm switch-dev
+          test -f "$DEVKITPRO/libnx/switch_rules"
+          test -x "$DEVKITPRO/tools/bin/elf2nro"
+          test -x "$DEVKITPRO/tools/bin/nacptool"
+      - name: Build native framebuffer application
+        run: |
+          make -j2
+          test -s FogNX.nro
+          python3 scripts/verify-nro.py FogNX.nro
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FogNX-Horizon-framebuffer
+          path: FogNX.nro
+          if-no-files-found: error
+          retention-days: 30
