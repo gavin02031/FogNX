@@ -34,7 +34,13 @@ static bool test(FILE *log,bool compute){
  PFN_vkDestroyBuffer destroy_buffer=NULL;PFN_vkFreeMemory free_memory=NULL;
  PFN_vkDestroyCommandPool destroy_pool=NULL;PFN_vkDestroyFence destroy_fence=NULL;
  PFN_vkUnmapMemory unmap=NULL;
- setenv("NVK_I_WANT_A_BROKEN_VULKAN_DRIVER","1",1);
+ /* NVK explicitly requires opt-in to its experimental driver. Never proceed
+  * if the process environment cannot record that opt-in. */
+ if(setenv("NVK_I_WANT_A_BROKEN_VULKAN_DRIVER","1",1)!=0){
+  fprintf(log,"driver_opt_in_environment_failed\n");
+  (void)log_checkpoint(log);
+  goto cleanup;
+ }
  I(CreateInstance)
  VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="FogNX NVK probe",.apiVersion=VK_API_VERSION_1_1};
  VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app};
