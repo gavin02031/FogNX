@@ -13,6 +13,33 @@ jobs:
       - run: python3 tests/test_nvk_log.py
       - run: cc -std=c11 -Wall -Wextra -Werror -Inative/nvk-probe tests/probe_result_test.c -o /tmp/fognx-probe-result && /tmp/fognx-probe-result
 
+  # Compile the alternate SDL2 renderer too. The normal Horizon job exercises
+  # the direct framebuffer backend; this job keeps the SDL path buildable and
+  # publishes a separate NRO for on-device comparison.
+  switch-sdl2-nro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2 Switch port
+        run: |
+          dkp-pacman -Sy --needed --noconfirm switch-dev switch-sdl2
+          test -x "$DEVKITPRO/portlibs/switch/bin/sdl2-config"
+          test -x "$DEVKITPRO/tools/bin/elf2nro"
+          test -x "$DEVKITPRO/tools/bin/nacptool"
+      - name: Build SDL2 renderer application
+        run: |
+          make GPU=1 -j2
+          test -s FogNX-GPU.nro
+          python3 scripts/verify-nro.py FogNX-GPU.nro
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FogNX-Horizon-SDL2-renderer
+          path: FogNX-GPU.nro
+          if-no-files-found: error
+          retention-days: 30
+
   # Keep the actual libnx application build separate from host-only tests and
   # the experimental NVK probe. This catches Horizon API/linker regressions
   # and publishes the stock framebuffer NRO for real-console testing.
