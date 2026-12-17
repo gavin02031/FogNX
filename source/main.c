@@ -6,7 +6,8 @@
 #ifdef FOG_GPU
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
-typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;bool vsync;} Display;
+#include "frame_pacer.h"
+typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;bool vsync;FogFramePacer pacer;} Display;
 static bool display_open(Display *d,FILE *log){
  SDL_SetMainReady();
  if(SDL_Init(SDL_INIT_VIDEO)!=0)goto fail;
@@ -35,17 +36,10 @@ fail:
  return false;
 }
 static void display_close(Display *d){if(d->renderer)SDL_DestroyRenderer(d->renderer);if(d->window)SDL_DestroyWindow(d->window);SDL_Quit();}
-static void pace_frame(Uint64 frame_start){
- const Uint64 frequency=SDL_GetPerformanceFrequency();
- if(!frequency)return;
- const Uint64 target=frequency/60u;
- const Uint64 elapsed=SDL_GetPerformanceCounter()-frame_start;
- if(elapsed>=target)return;
- const Uint64 remaining=target-elapsed;
- /* SDL_Delay has millisecond granularity; round up to avoid a hot spin
-  * when VSync is unavailable. Actual dt is still measured next iteration. */
- const Uint64 milliseconds=(remaining*1000u+frequency-1u)/frequency;
- if(milliseconds)SDL_Delay((Uint32)(milliseconds>UINT32_MAX?UINT32_MAX:milliseconds));
+static void pace_frame(Display *d,Uint64 frame_start){
+ Uint32 delay=fog_frame_pacer_delay_ms(&d->pacer,(uint64_t)frame_start,
+  (uint64_t)SDL_GetPerformanceCounter(),(uint64_t)SDL_GetPerformanceFrequency());
+ if(delay)SDL_Delay(delay);
 }
 static void rect(void *v,int x,int y,int w,int h,uint32_t color){
  Display *d=v;SDL_Rect r={x,y,w,h};
@@ -99,7 +93,7 @@ int main(void){
  FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
  if(!draw_frame(&d,&lab,&gp)){ok=false;break;}
 #ifdef FOG_GPU
- if(!d.vsync)pace_frame(frame_start);
+ if(!d.vsync)pace_frame(&d,frame_start);
 #endif
  frames++;report_frames++;
  if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d input_sequence=%u input_held=0x%04x\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected,engine_input.sequence,engine_input.held);fflush(log);report=now;report_frames=0;}
