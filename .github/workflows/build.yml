@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Isource source/input.c source/lab.c tests/lab_test.c -lm -o /tmp/fognx-test && /tmp/fognx-test
       - run: cc -std=c11 -Wall -Wextra -Werror -Isource source/engine_input.c tests/engine_input_test.c -lm -o /tmp/fognx-engine-input && /tmp/fognx-engine-input
+      - run: cc -std=c11 -Wall -Wextra -Werror -Isource source/frame_pacer.c tests/frame_pacer_test.c -lm -o /tmp/fognx-frame-pacer && /tmp/fognx-frame-pacer
       - run: python3 tests/test_nro.py
       - run: python3 tests/test_nvk_log.py
       - run: cc -std=c11 -Wall -Wextra -Werror -Inative/nvk-probe tests/probe_result_test.c -o /tmp/fognx-probe-result && /tmp/fognx-probe-result
