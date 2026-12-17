@@ -1,0 +1,35 @@
+name: FogNX SDL2 renderer
+on:
+  push:
+    branches: [main]
+    paths:
+      - "source/**"
+      - "Makefile"
+      - ".github/workflows/sdl2.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  switch-sdl2-nro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2 Switch port
+        run: |
+          bash scripts/dkp-pacman-retry.sh -Sy --needed --noconfirm switch-dev switch-sdl2
+          test -x "$DEVKITPRO/portlibs/switch/bin/sdl2-config"
+          test -x "$DEVKITPRO/tools/bin/elf2nro"
+          test -x "$DEVKITPRO/tools/bin/nacptool"
+      - name: Build SDL2 renderer application
+        run: |
+          make GPU=1 -j2
+          test -s FogNX-GPU.nro
+          python3 scripts/verify-nro.py FogNX-GPU.nro
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FogNX-Horizon-SDL2-renderer
+          path: FogNX-GPU.nro
+          if-no-files-found: error
+          retention-days: 30
