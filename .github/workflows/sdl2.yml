@@ -33,3 +33,39 @@ jobs:
           path: FogNX-GPU.nro
           if-no-files-found: error
           retention-days: 30
+
+  publish-sdl2:
+    if: github.ref == 'refs/heads/main'
+    needs: switch-sdl2-nro
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download validated SDL2 NRO
+        uses: actions/download-artifact@v4
+        with:
+          name: FogNX-Horizon-SDL2-renderer
+          path: package/switch/FogNX
+      - name: Verify and package SDL2 release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s package/switch/FogNX/FogNX-GPU.nro
+          python3 scripts/verify-nro.py package/switch/FogNX/FogNX-GPU.nro
+          cp README.md package/README.md
+          printf '%s\\n' "Install FogNX-GPU.nro at sdmc:/switch/FogNX/FogNX-GPU.nro and launch from Homebrew Menu." > package/INSTALL.txt
+          (cd package && sha256sum switch/FogNX/FogNX-GPU.nro > SHA256SUMS.txt && zip -qr ../FogNX-GPU.zip .)
+          sha256sum FogNX-GPU.zip
+      - name: Publish SDL2 hardware-test package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="sdl2-test-${GITHUB_SHA}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" FogNX-GPU.zip --clobber
+          else
+            gh release create "$tag" FogNX-GPU.zip --target "$GITHUB_SHA" --prerelease --title "FogNX SDL2 hardware test ${GITHUB_SHA:0:7}" --notes "Compiled accelerated SDL2 renderer NRO. NRO structure and package checksum verified in CI; physical Switch rendering and GPU acceleration are not verified. No DBD game engine or assets included."
+          fi
