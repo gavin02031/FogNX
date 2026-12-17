@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install libnx toolchain
         run: |
-          bash scripts/dkp-pacman-retry.sh -Sy --needed --noconfirm switch-dev
+          bash scripts/dkp-pacman-retry.sh -S --needed --noconfirm switch-dev
           test -f "$DEVKITPRO/libnx/switch_rules"
           test -x "$DEVKITPRO/tools/bin/elf2nro"
           test -x "$DEVKITPRO/tools/bin/nacptool"
