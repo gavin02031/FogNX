@@ -21,13 +21,13 @@ static bool display_open(Display *d,FILE *log){
   snprintf(vsync_error,sizeof(vsync_error),"%s",SDL_GetError());
   d->renderer=SDL_CreateRenderer(d->window,-1,SDL_RENDERER_ACCELERATED);
   vsync=false;
-  if(log){fprintf(log,"vsync_renderer_fallback=%s\\n",vsync_error);fflush(log);}
+  if(log){fprintf(log,"vsync_renderer_fallback=%s\n",vsync_error);fflush(log);}
  }
  if(!d->renderer)goto fail;
  SDL_RendererInfo info={0};
  if(SDL_GetRendererInfo(d->renderer,&info)!=0 || !(info.flags&SDL_RENDERER_ACCELERATED))goto fail;
  if(SDL_RenderSetLogicalSize(d->renderer,FOG_W,FOG_H)!=0)goto fail;
- if(log){fprintf(log,"renderer=%s flags=0x%x vsync_requested=1 vsync_selected=%d max_texture=%dx%d\\n",info.name,(unsigned)info.flags,vsync?1:0,info.max_texture_width,info.max_texture_height);fflush(log);}
+ if(log){fprintf(log,"renderer=%s flags=0x%x vsync_requested=1 vsync_selected=%d max_texture=%dx%d\n",info.name,(unsigned)info.flags,vsync?1:0,info.max_texture_width,info.max_texture_height);fflush(log);}
  return true;
 fail:
  if(log){fprintf(log,"gpu_init_failed=%s\n",SDL_GetError());fflush(log);}
