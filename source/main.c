@@ -6,7 +6,7 @@
 #ifdef FOG_GPU
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
-typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;} Display;
+typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;bool vsync;} Display;
 static bool display_open(Display *d,FILE *log){
  SDL_SetMainReady();
  if(SDL_Init(SDL_INIT_VIDEO)!=0)goto fail;
@@ -27,13 +27,26 @@ static bool display_open(Display *d,FILE *log){
  SDL_RendererInfo info={0};
  if(SDL_GetRendererInfo(d->renderer,&info)!=0 || !(info.flags&SDL_RENDERER_ACCELERATED))goto fail;
  if(SDL_RenderSetLogicalSize(d->renderer,FOG_W,FOG_H)!=0)goto fail;
- if(log){fprintf(log,"renderer=%s flags=0x%x vsync_requested=1 vsync_selected=%d max_texture=%dx%d\n",info.name,(unsigned)info.flags,vsync?1:0,info.max_texture_width,info.max_texture_height);fflush(log);}
+ d->vsync=vsync;
+ if(log){fprintf(log,"renderer=%s flags=0x%x vsync_requested=1 vsync_selected=%d frame_cap=%s max_texture=%dx%d\n",info.name,(unsigned)info.flags,vsync?1:0,vsync?"display":"60",info.max_texture_width,info.max_texture_height);fflush(log);}
  return true;
 fail:
  if(log){fprintf(log,"gpu_init_failed=%s\n",SDL_GetError());fflush(log);}
  return false;
 }
 static void display_close(Display *d){if(d->renderer)SDL_DestroyRenderer(d->renderer);if(d->window)SDL_DestroyWindow(d->window);SDL_Quit();}
+static void pace_frame(Uint64 frame_start){
+ const Uint64 frequency=SDL_GetPerformanceFrequency();
+ if(!frequency)return;
+ const Uint64 target=frequency/60u;
+ const Uint64 elapsed=SDL_GetPerformanceCounter()-frame_start;
+ if(elapsed>=target)return;
+ const Uint64 remaining=target-elapsed;
+ /* SDL_Delay has millisecond granularity; round up to avoid a hot spin
+  * when VSync is unavailable. Actual dt is still measured next iteration. */
+ const Uint64 milliseconds=(remaining*1000u+frequency-1u)/frequency;
+ if(milliseconds)SDL_Delay((Uint32)(milliseconds>UINT32_MAX?UINT32_MAX:milliseconds));
+}
 static void rect(void *v,int x,int y,int w,int h,uint32_t color){
  Display *d=v;SDL_Rect r={x,y,w,h};
  if(SDL_SetRenderDrawColor(d->renderer,color&255,(color>>8)&255,(color>>16)&255,255)!=0 || SDL_RenderFillRect(d->renderer,&r)!=0)d->error=1;
@@ -73,6 +86,9 @@ int main(void){
  FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;
  uint64_t last=armGetSystemTick(),report=last;double hz=(double)armGetSystemTickFreq();bool ok=true;
  while(appletMainLoop()){
+#ifdef FOG_GPU
+ Uint64 frame_start=SDL_GetPerformanceCounter();
+#endif
  uint64_t now=armGetSystemTick();float dt=(float)((now-last)/hz);last=now;
  padUpdate(&pad);uint64_t held=padGetButtons(&pad);
  if((held&(HidNpadButton_Plus|HidNpadButton_Minus))==(HidNpadButton_Plus|HidNpadButton_Minus))break;
@@ -82,6 +98,9 @@ int main(void){
  fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;fog_lab_step(&lab,&gp,dt);
  FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
  if(!draw_frame(&d,&lab,&gp)){ok=false;break;}
+#ifdef FOG_GPU
+ if(!d.vsync)pace_frame(frame_start);
+#endif
  frames++;report_frames++;
  if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d input_sequence=%u input_held=0x%04x\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected,engine_input.sequence,engine_input.held);fflush(log);report=now;report_frames=0;}
  }
