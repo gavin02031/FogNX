@@ -40,3 +40,39 @@ jobs:
           path: FogNX.nro
           if-no-files-found: error
           retention-days: 30
+
+  publish-framebuffer:
+    if: github.ref == 'refs/heads/main'
+    needs: switch-nro
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download validated framebuffer NRO
+        uses: actions/download-artifact@v4
+        with:
+          name: FogNX-Horizon-framebuffer
+          path: package/switch/FogNX
+      - name: Verify and package framebuffer release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s package/switch/FogNX/FogNX.nro
+          python3 scripts/verify-nro.py package/switch/FogNX/FogNX.nro
+          cp README.md package/README.md
+          printf '%s\\n' "Install FogNX.nro at sdmc:/switch/FogNX/FogNX.nro and launch from Homebrew Menu." > package/INSTALL.txt
+          (cd package && sha256sum switch/FogNX/FogNX.nro > SHA256SUMS.txt && zip -qr ../FogNX-CPU.zip .)
+          sha256sum FogNX-CPU.zip
+      - name: Publish framebuffer hardware-test package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="framebuffer-test-${GITHUB_SHA}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" FogNX-CPU.zip --clobber
+          else
+            gh release create "$tag" FogNX-CPU.zip --target "$GITHUB_SHA" --prerelease --title "FogNX framebuffer hardware test ${GITHUB_SHA:0:7}" --notes "Compiled native libnx framebuffer diagnostic NRO. NRO structure and package checksum verified in CI; physical Switch execution is not verified. No DBD game engine or assets included."
+          fi
