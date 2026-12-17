@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install SDL2 Switch port
         run: |
-          bash scripts/dkp-pacman-retry.sh -Sy --needed --noconfirm switch-dev switch-sdl2
+          bash scripts/dkp-pacman-retry.sh -S --needed --noconfirm switch-dev switch-sdl2
           test -x "$DEVKITPRO/portlibs/switch/bin/sdl2-config"
           test -x "$DEVKITPRO/tools/bin/elf2nro"
           test -x "$DEVKITPRO/tools/bin/nacptool"
