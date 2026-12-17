@@ -16,7 +16,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl cmake ninja-build xz-utils python3 glslang-tools
-          dkp-pacman -S --needed --noconfirm switch-dev switch-zlib
+          bash scripts/dkp-pacman-retry.sh -S --needed --noconfirm switch-dev switch-zlib
           test -f "$DEVKITPRO/cmake/Switch.cmake"
           test -f "$DEVKITPRO/libnx/include/switch.h"
           test -x "$DEVKITPRO/tools/bin/elf2nro"
@@ -30,7 +30,7 @@ jobs:
           if test -s "$prefix/lib/libzstd.a"; then
             echo "Using installed target zstd"
           elif dkp-pacman -Si switch-libzstd >/dev/null 2>&1; then
-            dkp-pacman -S --needed --noconfirm switch-libzstd
+            bash scripts/dkp-pacman-retry.sh -S --needed --noconfirm switch-libzstd
           else
             bash scripts/build-switch-zstd.sh
           fi
