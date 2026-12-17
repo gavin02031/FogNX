@@ -5,6 +5,8 @@ on:
     paths:
       - "source/**"
       - "Makefile"
+      - "README.md"
+      - "scripts/**"
       - ".github/workflows/sdl2.yml"
   workflow_dispatch:
 permissions:
