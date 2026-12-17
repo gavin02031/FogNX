@@ -13,6 +13,12 @@ if ! [[ "$max_attempts" =~ ^[1-9][0-9]*$ && "$base_delay" =~ ^[1-9][0-9]*$ ]]; t
   echo "retry settings must be positive integers" >&2
   exit 2
 fi
+# Keep environment overrides bounded: malformed CI configuration must not
+# overflow shell arithmetic or turn a package outage into an hours-long wait.
+if (( max_attempts > 8 || base_delay > 30 )); then
+  echo "retry settings exceed safe limits (max attempts: 8, base delay: 30s)" >&2
+  exit 2
+fi
 
 for ((attempt=1; attempt<=max_attempts; attempt++)); do
   if dkp-pacman "$@"; then
@@ -23,6 +29,9 @@ for ((attempt=1; attempt<=max_attempts; attempt++)); do
     exit 1
   fi
   delay=$((base_delay * (1 << (attempt - 1))))
+  if (( delay > 60 )); then
+    delay=60
+  fi
   echo "dkp-pacman failed; retrying in ${delay}s (attempt $((attempt + 1))/$max_attempts): $*" >&2
   sleep "$delay"
 done
