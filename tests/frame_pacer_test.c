@@ -11,16 +11,21 @@ int main(void){
   uint32_t delay=fog_frame_pacer_delay_ms(&p,start,now,hz);
   start=now+(uint64_t)delay*1000u;
  }
- /* Integer-millisecond sleeps must average the fractional 60 Hz period,
-  * rather than rounding every frame up to 17 ms (58.8 FPS). */
  assert(start>=990000&&start<=1010000);
+ /* A non-divisible counter frequency must still sum to exactly one second
+  * after 60 intervals, rather than losing frequency%60 ticks per frame. */
+ p=(FogFramePacer){0};
+ const uint64_t odd_hz=1000003;
+ for(unsigned i=0;i<60;i++)
+  (void)fog_frame_pacer_delay_ms(&p,0,0,odd_hz);
+ assert(p.deadline==odd_hz);
+ assert(p.interval_remainder==0);
  /* A stall longer than a full interval rebases the schedule; no burst. */
  p=(FogFramePacer){0};
  assert(fog_frame_pacer_delay_ms(&p,0,40000,hz)==0);
  assert(p.deadline==40000);
  assert(fog_frame_pacer_delay_ms(&p,40000,40200,hz)==16);
- /* Null state and invalid frequency are harmless. */
  assert(fog_frame_pacer_delay_ms(NULL,0,0,hz)==0);
  assert(fog_frame_pacer_delay_ms(&p,0,0,0)==0);
- puts("PASS: fractional 60 Hz pacing, missed-frame recovery and invalid inputs");
+ puts("PASS: fractional 60 Hz pacing, exact tick carry, stall recovery and invalid inputs");
 }
