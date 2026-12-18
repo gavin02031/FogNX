@@ -112,6 +112,13 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("selected different NVIDIA devices or drivers" in e
                             for e in verify_text(log)))
 
+    def test_rejects_api_identity_change_between_stages(self):
+        log = GOOD.replace(
+            "stage=compute\\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\\nselected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304",
+            "stage=compute\\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194305\\nselected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194305", 1)
+        self.assertTrue(any("selected different NVIDIA devices or drivers" in e
+                            for e in verify_text(log)))
+
     def test_rejects_selected_device_not_in_nvidia_candidates(self):
         log = GOOD.replace("selected=Switch NVIDIA", "selected=Other Adapter", 1)
         self.assertTrue(any("does not match a reported NVIDIA candidate" in e
