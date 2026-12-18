@@ -82,7 +82,7 @@ def verify_text(text: str) -> list[str]:
             return
 
         selected_name, vendor, device_type, driver, api, _queue = selected[0]
-        selected_records[name] = (selected_name, vendor.lower(), device_type, driver)
+        selected_records[name] = (selected_name, vendor.lower(), device_type, driver, api)
         if int(vendor, 16) != 0x10DE or int(device_type) == 4:
             errors.append(f"{name} selected device is not a non-CPU NVIDIA device")
             return
