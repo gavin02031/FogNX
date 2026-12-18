@@ -11,13 +11,13 @@ from scripts.verify_nvk_log import verify_text
 
 GOOD = """stage=transfer
 candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304
-selected=Switch NVIDIA driver=1 queue=0
+selected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304 queue=0
 fence_result=0
 verified_words=1024 coherent=1
 TRANSFER=PASS
 stage=compute
 candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304
-selected=Switch NVIDIA driver=1 queue=0
+selected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304 queue=0
 fence_result=0
 verified_words=1024 coherent=1
 COMPUTE=PASS
@@ -68,7 +68,7 @@ class NVKLogTests(unittest.TestCase):
         self.assertTrue(any("transfer stage requires exactly one complete" in e for e in verify_text(log)))
 
     def test_accepts_compute_failure_without_success_evidence(self):
-        log = "stage=transfer\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\nselected=Switch NVIDIA driver=1 queue=0\nfence_result=0\nverified_words=1024 coherent=1\nTRANSFER=PASS\nstage=compute\nCOMPUTE=FAIL\nRESULT=FAIL\n"
+        log = "stage=transfer\ncandidate=Switch NVIDIA vendor=0x10de type=2 api=4194304\nselected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304 queue=0\nfence_result=0\nverified_words=1024 coherent=1\nTRANSFER=PASS\nstage=compute\nCOMPUTE=FAIL\nRESULT=FAIL\n"
         self.assertEqual(verify_text(log), [])
 
     def test_rejects_result_pass_when_compute_failed(self):
@@ -101,25 +101,41 @@ class NVKLogTests(unittest.TestCase):
 
     def test_rejects_compute_success_without_device_identity(self):
         prefix, compute = GOOD.split("stage=compute", 1)
-        log = prefix + "stage=compute" + compute.replace("candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304", "", 1).replace("selected=Switch NVIDIA driver=1 queue=0", "", 1)
+        log = prefix + "stage=compute" + compute.replace("candidate=Switch NVIDIA vendor=0x10de type=2 api=4194304", "", 1).replace("selected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304 queue=0", "", 1)
         self.assertTrue(any("compute stage requires exactly one selected NVIDIA device" in e
                             or "compute stage is missing NVIDIA vendor" in e
                             for e in verify_text(log)))
 
     def test_rejects_compute_success_on_different_device(self):
-        log = GOOD.replace("selected=Switch NVIDIA driver=1 queue=0",
-                           "selected=Different NVIDIA driver=2 queue=0", 1)
+        log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304 queue=0",
+                           "selected=Different NVIDIA vendor=0x10de type=2 driver=2 api=4194304 queue=0", 1)
         self.assertTrue(any("selected different NVIDIA devices or drivers" in e
                             for e in verify_text(log)))
 
     def test_rejects_selected_device_not_in_nvidia_candidates(self):
         log = GOOD.replace("selected=Switch NVIDIA", "selected=Other Adapter", 1)
-        self.assertTrue(any("selected device is not identified" in e
+        self.assertTrue(any("does not match a reported NVIDIA candidate" in e
                             for e in verify_text(log)))
 
     def test_rejects_cpu_nvidia_candidate_as_selected_gpu(self):
         log = GOOD.replace("type=2 api=4194304", "type=4 api=4194304", 1)
-        self.assertTrue(any("selected device is not identified" in e
+        self.assertTrue(any("does not match a reported NVIDIA candidate" in e
+                            for e in verify_text(log)))
+
+    def test_rejects_selected_non_nvidia_vendor(self):
+        log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de",
+                           "selected=Switch NVIDIA vendor=0x1002", 1)
+        self.assertTrue(any("not a non-CPU NVIDIA device" in e for e in verify_text(log)))
+
+    def test_rejects_selected_cpu_device_type(self):
+        log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2",
+                           "selected=Switch NVIDIA vendor=0x10de type=4", 1)
+        self.assertTrue(any("not a non-CPU NVIDIA device" in e for e in verify_text(log)))
+
+    def test_rejects_selected_api_not_matching_candidate(self):
+        log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304",
+                           "selected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194305", 1)
+        self.assertTrue(any("does not match a reported NVIDIA candidate" in e
                             for e in verify_text(log)))
 
 
