@@ -162,7 +162,7 @@ class NVKLogTests(unittest.TestCase):
     def test_rejects_selected_cpu_device_type(self):
         log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2",
                            "selected=Switch NVIDIA vendor=0x10de type=4", 1)
-        self.assertTrue(any("not a non-CPU NVIDIA device" in e for e in verify_text(log)))
+        self.assertTrue(any("not an integrated or discrete NVIDIA GPU" in e for e in verify_text(log)))
 
     def test_rejects_selected_api_not_matching_candidate(self):
         log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2 driver=1 api=4194304",
