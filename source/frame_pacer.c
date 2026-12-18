@@ -35,8 +35,11 @@ uint32_t fog_frame_pacer_delay_ms(FogFramePacer *p,uint64_t frame_start,
   }
  }
  if(now>=p->deadline){
-  /* Drop missed frames rather than trying to catch up in a burst. */
-  if(now-p->deadline>=frequency/60u)p->deadline=now;
+  /* Any missed deadline starts a fresh frame epoch. Keeping a slightly
+   * overdue deadline would suppress pacing repeatedly while the scheduler
+   * slowly catches up, producing an unintended burst of uncapped frames. */
+  p->deadline=now;
+  p->interval_remainder=0;
   return 0;
  }
  uint64_t remaining=p->deadline-now;

@@ -32,6 +32,12 @@ int main(void){
  assert(fog_frame_pacer_delay_ms(&p,0,40000,hz)==0);
  assert(p.deadline==40000);
  assert(fog_frame_pacer_delay_ms(&p,40000,40200,hz)==16);
+ /* Even a small miss must rebase immediately; otherwise each following
+  * frame remains overdue and runs without pacing while the clock catches up. */
+ p=(FogFramePacer){0};
+ assert(fog_frame_pacer_delay_ms(&p,0,16800,hz)==0);
+ assert(p.deadline==16800&&p.interval_remainder==0);
+ assert(fog_frame_pacer_delay_ms(&p,16800,17000,hz)==16);
  assert(fog_frame_pacer_delay_ms(NULL,0,0,hz)==0);
  assert(fog_frame_pacer_delay_ms(&p,0,0,0)==0);
  puts("PASS: fractional 60 Hz pacing, low-frequency disable, stall recovery and invalid inputs");
