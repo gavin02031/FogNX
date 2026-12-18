@@ -193,8 +193,8 @@ cleanup:
   * This one-shot probe intentionally retains them until process termination. */
  if(submitted&&!completed){
   unsafe_gpu_completion=true;
-  (void)fprintf(log,"gpu_completion_unconfirmed_resources_retained\\n");(void)log_checkpoint(log);
-  printf("GPU completion unknown. Exiting now to release retained resources. Reboot if the driver stalls.\\n");
+  (void)fprintf(log,"gpu_completion_unconfirmed_resources_retained\n");(void)log_checkpoint(log);
+  printf("GPU completion unknown. Exiting now to release retained resources. Reboot if the driver stalls.\n");
   return false;
  }
  if(mapped&&unmap)unmap(device,memory);
@@ -248,12 +248,12 @@ int main(void){
  bool transfer_logged=fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL")>=0&&log_checkpoint(log);
  if(!transfer_logged){printf("SD log write failed; compute stage disabled.\n");fclose(log);consoleExit(NULL);return 1;}
  if(unsafe_gpu_completion){
-  (void)fprintf(log,"COMPUTE=SKIPPED\\nRESULT=FAIL\\n");(void)log_checkpoint(log);
+  (void)fprintf(log,"COMPUTE=SKIPPED\nRESULT=FAIL\n");(void)log_checkpoint(log);
   (void)fclose(log);consoleExit(NULL);return 2;
  }
  bool compute=transfer&&test(log,true);
  if(unsafe_gpu_completion){
-  (void)fprintf(log,"COMPUTE=FAIL\\nRESULT=FAIL\\n");(void)log_checkpoint(log);
+  (void)fprintf(log,"COMPUTE=FAIL\nRESULT=FAIL\n");(void)log_checkpoint(log);
   (void)fclose(log);consoleExit(NULL);return 2;
  }
  bool final_logged=fprintf(log,"COMPUTE=%s\nRESULT=%s\n",transfer?(compute?"PASS":"FAIL"):"SKIPPED",compute?"PASS":"FAIL")>=0&&log_checkpoint(log);
