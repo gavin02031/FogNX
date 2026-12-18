@@ -19,6 +19,8 @@ int main(void){
  assert(!p.starts);
  assert(fog_runtime_start(&r,&a,FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,1280,720));
  assert(r.started&&p.starts==1&&p.width==1280&&p.height==720);
+ assert(!fog_runtime_start(&r,&a,0,1280,720));
+ assert(r.started&&p.starts==1);
  FogEngineInput in={.abi_version=FOG_INPUT_ABI,.byte_size=sizeof(in),.sequence=42,.delta_us=16667,.connected=1};
  in.axes[0]=.5f;in.buttons[0]=1;
  assert(fog_runtime_frame(&r,&in)&&p.frames==1&&p.sequence==42);
