@@ -13,8 +13,12 @@ int main(void){
  FogRuntimeAdapter a={FOG_RUNTIME_ABI,sizeof(a),
   FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,&p,start,frame,stop};
  FogRuntime r={0};
- assert(!fog_runtime_start(&r,&a,FOG_RUNTIME_CAP_RENDER_TARGET,1280,720));
+ assert(!fog_runtime_start(&r,&a,1u<<2,1280,720));
  assert(!r.started&&!p.starts);
+ a.capabilities|=1u<<2; /* Reserved, currently unsupported render capability. */
+ assert(!fog_runtime_start(&r,&a,0,1280,720));
+ assert(!r.started&&!p.starts);
+ a.capabilities&=~(1u<<2);
  assert(!fog_runtime_start(&r,&a,0,0,720));
  assert(!p.starts);
  assert(fog_runtime_start(&r,&a,FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,1280,720));
