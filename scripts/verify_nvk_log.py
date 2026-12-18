@@ -72,29 +72,33 @@ def verify_text(text: str) -> list[str]:
     selected_records = {}
 
     def require_nvidia_device(name: str, block: str) -> None:
-        selected = re.findall(r"^selected=(.+) driver=(\d+) queue=\d+$",
-                              block, re.MULTILINE)
+        # Match the complete selected-properties record emitted by main.c.
+        selected = re.findall(
+            r"^selected=(.*?) vendor=0x([0-9a-fA-F]+) type=(\d+) "
+            r"driver=(\d+) api=(\d+) queue=(\d+)$",
+            block, re.MULTILINE)
         if len(selected) != 1:
             errors.append(f"{name} stage requires exactly one selected NVIDIA device record")
             return
 
-        selected_name, driver = selected[0]
-        selected_records[name] = (selected_name, driver)
+        selected_name, vendor, device_type, driver, api, _queue = selected[0]
+        selected_records[name] = (selected_name, vendor.lower(), device_type, driver)
+        if int(vendor, 16) != 0x10DE or int(device_type) == 4:
+            errors.append(f"{name} selected device is not a non-CPU NVIDIA device")
+            return
 
-        # The probe prints every physical-device candidate before selecting one.
-        # Merely finding *some* NVIDIA candidate is insufficient: a malformed
-        # or contradictory log could otherwise pair a non-NVIDIA selected
-        # device with an unrelated NVIDIA candidate.
+        # Match name, vendor, type and API version against enumeration.
         candidates = re.findall(
-            r"^candidate=(.+) vendor=0x([0-9a-fA-F]+) type=(\d+) api=(\d+)$",
+            r"^candidate=(.*?) vendor=0x([0-9a-fA-F]+) type=(\d+) api=(\d+)$",
             block, re.MULTILINE)
         matching = [candidate for candidate in candidates
                     if candidate[0] == selected_name
-                    and int(candidate[1], 16) == 0x10DE
-                    and int(candidate[2]) != 4]  # VK_PHYSICAL_DEVICE_TYPE_CPU
+                    and int(candidate[1], 16) == int(vendor, 16)
+                    and candidate[2] == device_type
+                    and candidate[3] == api]
         if not matching:
             errors.append(
-                f"{name} selected device is not identified as a non-CPU NVIDIA candidate")
+                f"{name} selected device does not match a reported NVIDIA candidate")
 
     if transfer == "PASS":
         transfer_block = blocks.get("transfer", "")
