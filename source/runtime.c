@@ -24,7 +24,7 @@ bool fog_runtime_start(FogRuntime *runtime, const FogRuntimeAdapter *adapter,
     const uint32_t known = FOG_RUNTIME_CAP_INPUT |
                            FOG_RUNTIME_CAP_FRAME_LIFECYCLE |
                            FOG_RUNTIME_CAP_RENDER_TARGET;
-    if (!runtime) return false;
+    if (!runtime || runtime->started) return false;
     *runtime = (FogRuntime){0};
     if (!adapter || adapter->abi_version != FOG_RUNTIME_ABI ||
         adapter->byte_size < sizeof(*adapter) ||
