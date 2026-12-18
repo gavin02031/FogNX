@@ -45,7 +45,7 @@ static bool test(FILE *log,bool compute){
  if(!count||count>32){fprintf(log,"invalid_device_count=%u\n",count);goto cleanup;}
  physical=calloc(count,sizeof(*physical));if(!physical)goto cleanup;
  CHECK(EnumeratePhysicalDevices(instance,&count,physical));
- VkPhysicalDevice gpu=VK_NULL_HANDLE;uint32_t family=0;VkPhysicalDeviceProperties props;
+ VkPhysicalDevice gpu=VK_NULL_HANDLE;uint32_t family=0;VkPhysicalDeviceProperties props,selected_props={0};
  for(uint32_t i=0;i<count&&!gpu;i++){
   GetPhysicalDeviceProperties(physical[i],&props);
   fprintf(log,"candidate=%s vendor=0x%x type=%u api=%u\n",props.deviceName,props.vendorID,(unsigned)props.deviceType,props.apiVersion);
@@ -54,11 +54,11 @@ static bool test(FILE *log,bool compute){
   if(!n||n>128)continue;
   families=calloc(n,sizeof(*families));if(!families)goto cleanup;
   GetPhysicalDeviceQueueFamilyProperties(physical[i],&n,families);
-  for(uint32_t j=0;j<n;j++)if(families[j].queueCount&&(families[j].queueFlags&(compute?VK_QUEUE_COMPUTE_BIT:(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_COMPUTE_BIT|VK_QUEUE_TRANSFER_BIT)))){gpu=physical[i];family=j;break;}
+  for(uint32_t j=0;j<n;j++)if(families[j].queueCount&&(families[j].queueFlags&(compute?VK_QUEUE_COMPUTE_BIT:(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_COMPUTE_BIT|VK_QUEUE_TRANSFER_BIT)))){gpu=physical[i];family=j;selected_props=props;break;}
   free(families);families=NULL;
  }
  if(!gpu){fprintf(log,"no_nvidia_hardware_compatible_queue\n");goto cleanup;}
- fprintf(log,"selected=%s driver=%u queue=%u\n",props.deviceName,props.driverVersion,family);
+ fprintf(log,"selected=%s vendor=0x%x type=%u driver=%u api=%u queue=%u\n",selected_props.deviceName,selected_props.vendorID,(unsigned)selected_props.deviceType,selected_props.driverVersion,selected_props.apiVersion,family);
  float priority=1.f;VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
  VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi};
  CHECK(CreateDevice(gpu,&di,NULL,&device));
