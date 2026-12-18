@@ -20,6 +20,17 @@ uint32_t fog_frame_pacer_delay_ms(FogFramePacer *p,uint64_t frame_start,
   *p=(FogFramePacer){0};
   return 0;
  }
+ /* SDL's performance counter should be monotonic. If a backend supplies a
+  * regressing or internally inconsistent sample, discard the old deadline:
+  * otherwise unsigned timing arithmetic can request an enormous sleep. */
+ if(now<frame_start || (p->initialized && p->frequency==frequency &&
+                         frame_start<p->last_frame_start)){
+  *p=(FogFramePacer){.frequency=frequency,
+                     .last_frame_start=frame_start,.initialized=true};
+  return 0;
+ }
+ p->last_frame_start=frame_start;
+ p->initialized=true;
  if(p->frequency!=frequency||!p->deadline){
   p->frequency=frequency;
   p->interval_remainder=0;
