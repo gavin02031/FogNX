@@ -1,0 +1,39 @@
+#include "runtime.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct { unsigned starts, frames, stops; uint32_t width, height, sequence; } Probe;
+static bool start(void *ctx,uint32_t w,uint32_t h){Probe*p=ctx;p->starts++;p->width=w;p->height=h;return true;}
+static void frame(void *ctx,const FogEngineInput*in){Probe*p=ctx;p->frames++;p->sequence=in->sequence;}
+static void stop(void *ctx){((Probe*)ctx)->stops++;}
+
+int main(void){
+ Probe p={0};
+ FogRuntimeAdapter a={FOG_RUNTIME_ABI,sizeof(a),
+  FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,&p,start,frame,stop};
+ FogRuntime r={0};
+ assert(!fog_runtime_start(&r,&a,FOG_RUNTIME_CAP_RENDER_TARGET,1280,720));
+ assert(!r.started&&!p.starts);
+ assert(!fog_runtime_start(&r,&a,0,0,720));
+ assert(!p.starts);
+ assert(fog_runtime_start(&r,&a,FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,1280,720));
+ assert(r.started&&p.starts==1&&p.width==1280&&p.height==720);
+ FogEngineInput in={.abi_version=FOG_INPUT_ABI,.byte_size=sizeof(in),.sequence=42,.delta_us=16667,.connected=1};
+ in.axes[0]=.5f;in.buttons[0]=1;
+ assert(fog_runtime_frame(&r,&in)&&p.frames==1&&p.sequence==42);
+ FogEngineInput bad=in;bad.byte_size--;
+ assert(!fog_runtime_frame(&r,&bad)&&p.frames==1);
+ bad=in;bad.axes[1]=2;
+ assert(!fog_runtime_frame(&r,&bad));
+ bad=in;bad.buttons[16]=0.5f/0.0f;
+ assert(!fog_runtime_frame(&r,&bad));
+ bad=in;bad.delta_us=50001;
+ assert(!fog_runtime_frame(&r,&bad));
+ fog_runtime_stop(&r);fog_runtime_stop(&r);
+ assert(!r.started&&!r.adapter&&p.stops==1);
+ assert(!fog_runtime_frame(&r,&in));
+ a.abi_version++;
+ assert(!fog_runtime_start(&r,&a,0,1280,720));
+ puts("PASS: runtime ABI negotiation, capability gates, lifecycle, frame validation and idempotent shutdown");
+}
