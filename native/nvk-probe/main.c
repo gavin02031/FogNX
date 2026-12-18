@@ -11,6 +11,7 @@
 extern VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInstance,const char *);
 #define WORDS 1024u
 static bool log_checkpoint(FILE *log){return fflush(log)==0&&!ferror(log);}
+static bool unsafe_gpu_completion=false;
 #define PATTERN UINT32_C(0x464f474e)
 #define I(name) PFN_vk##name name=(PFN_vk##name)vk_icdGetInstanceProcAddr(instance,"vk" #name); if(!name){fprintf(log,"missing=vk%s\n",#name);goto cleanup;}
 #define D(name) PFN_vk##name name=(PFN_vk##name)GetDeviceProcAddr(device,"vk" #name); if(!name){fprintf(log,"missing=vk%s\n",#name);goto cleanup;}
@@ -191,8 +192,9 @@ cleanup:
  /* Never wait indefinitely or destroy resources with unknown GPU ownership.
   * This one-shot probe intentionally retains them until process termination. */
  if(submitted&&!completed){
+  unsafe_gpu_completion=true;
   (void)fprintf(log,"gpu_completion_unconfirmed_resources_retained\n");(void)log_checkpoint(log);
-  printf("GPU completion unknown. Exit probe; reboot if the driver stalls.\n");
+  printf("GPU completion unknown. Exiting now to release retained resources. Reboot if the driver stalls.\n");
   return false;
  }
  if(mapped&&unmap)unmap(device,memory);
@@ -245,7 +247,15 @@ int main(void){
  bool transfer=test(log,false);
  bool transfer_logged=fprintf(log,"TRANSFER=%s\n",transfer?"PASS":"FAIL")>=0&&log_checkpoint(log);
  if(!transfer_logged){printf("SD log write failed; compute stage disabled.\n");fclose(log);consoleExit(NULL);return 1;}
+ if(unsafe_gpu_completion){
+  (void)fprintf(log,"COMPUTE=SKIPPED\nRESULT=FAIL\n");(void)log_checkpoint(log);
+  (void)fclose(log);consoleExit(NULL);return 2;
+ }
  bool compute=transfer&&test(log,true);
+ if(unsafe_gpu_completion){
+  (void)fprintf(log,"COMPUTE=FAIL\nRESULT=FAIL\n");(void)log_checkpoint(log);
+  (void)fclose(log);consoleExit(NULL);return 2;
+ }
  bool final_logged=fprintf(log,"COMPUTE=%s\nRESULT=%s\n",transfer?(compute?"PASS":"FAIL"):"SKIPPED",compute?"PASS":"FAIL")>=0&&log_checkpoint(log);
  int close_status=fclose(log);
  if(!final_logged||close_status!=0){
