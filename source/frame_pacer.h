@@ -4,9 +4,10 @@
 typedef struct {
  uint64_t deadline;
  uint64_t frequency;
+ uint32_t interval_remainder;
 } FogFramePacer;
-/* Schedule against an absolute 60 Hz timeline. Returns whole milliseconds
- * to sleep; fractional milliseconds carry forward through the deadline. */
+/* Schedule against an exact rational 60 Hz timeline. Fractional counter
+ * ticks are carried between intervals; returned sleep is whole milliseconds. */
 uint32_t fog_frame_pacer_delay_ms(FogFramePacer *p,uint64_t frame_start,
  uint64_t now,uint64_t frequency);
 #endif
