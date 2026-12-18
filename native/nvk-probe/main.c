@@ -56,7 +56,7 @@ static bool test(FILE *log,bool compute){
  for(uint32_t i=0;i<count&&!gpu;i++){
   GetPhysicalDeviceProperties(physical[i],&props);
   fprintf(log,"candidate=%s vendor=0x%x type=%u api=%u\n",props.deviceName,props.vendorID,(unsigned)props.deviceType,props.apiVersion);
-  if(props.vendorID!=0x10de||props.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU)continue;
+  if(props.vendorID!=0x10de||(props.deviceType!=VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU&&props.deviceType!=VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU))continue;
   uint32_t n=0;GetPhysicalDeviceQueueFamilyProperties(physical[i],&n,NULL);
   if(!n||n>128)continue;
   families=calloc(n,sizeof(*families));if(!families)goto cleanup;
