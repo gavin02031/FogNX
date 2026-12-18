@@ -5,11 +5,12 @@
 #include <stdint.h>
 
 /* Public adapter boundary for authorized engines. This is FogNX's portable
- * host ABI, not a declaration of any private DBD/Revived SDK interface. */
+ * host ABI, not a declaration of any private DBD/Revived SDK interface.
+ * Capabilities are advertised only when the ABI has an actual callback for
+ * them; rendering is intentionally not negotiated yet. */
 #define FOG_RUNTIME_ABI 1u
 #define FOG_RUNTIME_CAP_INPUT (1u << 0)
 #define FOG_RUNTIME_CAP_FRAME_LIFECYCLE (1u << 1)
-#define FOG_RUNTIME_CAP_RENDER_TARGET (1u << 2)
 
 typedef struct {
     uint32_t abi_version;
