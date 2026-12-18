@@ -121,8 +121,9 @@ int main(void){
  HidAnalogStickState l=padGetStickPos(&pad,0),r=padGetStickPos(&pad,1);
  FogRawPad raw={.lx=l.x,.ly=l.y,.rx=r.x,.ry=r.y,.connected=padIsConnected(&pad)};
  for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)if(held&nx_buttons[i])raw.buttons|=1u<<i;
- fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;fog_lab_step(&lab,&gp,dt);
+ fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;
  FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
+ if(!fog_runtime_frame(&runtime,&engine_input)){ok=false;break;}
  if(!draw_frame(&d,&lab,&gp)){ok=false;break;}
 #ifdef FOG_GPU
  if(!d.vsync)pace_frame(&d,frame_start);
