@@ -21,9 +21,10 @@ static bool valid_input(const FogEngineInput *in) {
 
 bool fog_runtime_start(FogRuntime *runtime, const FogRuntimeAdapter *adapter,
                        uint32_t required, uint32_t width, uint32_t height) {
+    /* Do not advertise render-target support until the ABI has an actual
+     * render-target callback and lifecycle contract. */
     const uint32_t known = FOG_RUNTIME_CAP_INPUT |
-                           FOG_RUNTIME_CAP_FRAME_LIFECYCLE |
-                           FOG_RUNTIME_CAP_RENDER_TARGET;
+                           FOG_RUNTIME_CAP_FRAME_LIFECYCLE;
     if (!runtime || runtime->started) return false;
     *runtime = (FogRuntime){0};
     if (!adapter || adapter->abi_version != FOG_RUNTIME_ABI ||
