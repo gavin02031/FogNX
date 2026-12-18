@@ -1,7 +1,7 @@
 #include "runtime.h"
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
-#include <string.h>
 
 typedef struct { unsigned starts, frames, stops; uint32_t width, height, sequence; } Probe;
 static bool start(void *ctx,uint32_t w,uint32_t h){Probe*p=ctx;p->starts++;p->width=w;p->height=h;return true;}
@@ -26,7 +26,7 @@ int main(void){
  assert(!fog_runtime_frame(&r,&bad)&&p.frames==1);
  bad=in;bad.axes[1]=2;
  assert(!fog_runtime_frame(&r,&bad));
- bad=in;bad.buttons[16]=0.5f/0.0f;
+ bad=in;bad.buttons[16]=NAN;
  assert(!fog_runtime_frame(&r,&bad));
  bad=in;bad.delta_us=50001;
  assert(!fog_runtime_frame(&r,&bad));
