@@ -20,6 +20,13 @@ int main(void){
   (void)fog_frame_pacer_delay_ms(&p,0,0,odd_hz);
  assert(p.deadline==odd_hz);
  assert(p.interval_remainder==0);
+ /* Clocks below 60 Hz cannot encode a unique deadline for every frame. */
+ p=(FogFramePacer){.deadline=123,.frequency=120,.interval_remainder=17};
+ assert(fog_frame_pacer_delay_ms(&p,500,500,59)==0);
+ assert(p.deadline==0&&p.frequency==0&&p.interval_remainder==0);
+ /* A later valid clock starts a fresh timeline. */
+ assert(fog_frame_pacer_delay_ms(&p,1000,1000,1000000)==16);
+ assert(p.frequency==1000000&&p.deadline==17666);
  /* A stall longer than a full interval rebases the schedule; no burst. */
  p=(FogFramePacer){0};
  assert(fog_frame_pacer_delay_ms(&p,0,40000,hz)==0);
@@ -27,5 +34,5 @@ int main(void){
  assert(fog_frame_pacer_delay_ms(&p,40000,40200,hz)==16);
  assert(fog_frame_pacer_delay_ms(NULL,0,0,hz)==0);
  assert(fog_frame_pacer_delay_ms(&p,0,0,0)==0);
- puts("PASS: fractional 60 Hz pacing, exact tick carry, stall recovery and invalid inputs");
+ puts("PASS: fractional 60 Hz pacing, low-frequency disable, stall recovery and invalid inputs");
 }

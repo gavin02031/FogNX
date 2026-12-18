@@ -8,12 +8,18 @@ static uint64_t next_interval(FogFramePacer *p,uint64_t frequency){
   p->interval_remainder-=60u;
   interval++;
  }
- return interval?interval:1u;
+ return interval;
 }
 
 uint32_t fog_frame_pacer_delay_ms(FogFramePacer *p,uint64_t frame_start,
  uint64_t now,uint64_t frequency){
- if(!p||!frequency)return 0;
+ if(!p)return 0;
+ /* A clock below 60 ticks/second cannot express 60 distinct frame
+  * deadlines. Disable pacing instead of inventing one-tick intervals. */
+ if(frequency<60u){
+  *p=(FogFramePacer){0};
+  return 0;
+ }
  if(p->frequency!=frequency||!p->deadline){
   p->frequency=frequency;
   p->interval_remainder=0;
