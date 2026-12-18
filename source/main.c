@@ -3,6 +3,7 @@
 #include <sys/stat.h>
 #include "lab.h"
 #include "engine_input.h"
+#include "runtime.h"
 #ifdef FOG_GPU
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
@@ -68,14 +69,47 @@ static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
 }
 #define LOG_PATH "sdmc:/switch/FogNX/diagnostics.txt"
 #endif
+/* The first real FogRuntime consumer is the existing, asset-free lab.
+ * This exercises the same ABI boundary an authorized engine adapter will use. */
+static bool lab_runtime_start(void *context,uint32_t width,uint32_t height){
+ return context!=NULL && width==FOG_W && height==FOG_H;
+}
+static void lab_runtime_frame(void *context,const FogEngineInput *input){
+ static const unsigned source_for_standard[16]={
+  FOG_A,FOG_B,FOG_X,FOG_Y,FOG_L,FOG_R,FOG_ZL,FOG_ZR,
+  FOG_MINUS,FOG_PLUS,FOG_LSTICK,FOG_RSTICK,FOG_UP,FOG_DOWN,FOG_LEFT,FOG_RIGHT
+ };
+ FogLab *lab=context;FogGamepad pad={0};
+ if(!lab||!input)return;
+ pad.connected=input->connected!=0;
+ for(unsigned i=0;i<16;i++){
+  unsigned source=source_for_standard[i];
+  pad.buttons[source]=input->buttons[i];
+  if(input->held&(1u<<i))pad.buttons[source]=1.0f;
+  if(input->pressed&(1u<<i))pad.pressed|=1u<<source;
+  if(input->released&(1u<<i))pad.released|=1u<<source;
+ }
+ for(unsigned i=0;i<4;i++)pad.axes[i]=(i&1u)?-input->axes[i]:input->axes[i];
+ fog_lab_step(lab,&pad,(float)input->delta_us/1000000.0f);
+}
+static void lab_runtime_stop(void *context){(void)context;}
 static const uint64_t nx_buttons[FOG_BUTTON_COUNT]={
  HidNpadButton_B,HidNpadButton_A,HidNpadButton_Y,HidNpadButton_X,HidNpadButton_L,HidNpadButton_R,HidNpadButton_ZL,HidNpadButton_ZR,HidNpadButton_Minus,HidNpadButton_Plus,HidNpadButton_StickL,HidNpadButton_StickR,HidNpadButton_Up,HidNpadButton_Down,HidNpadButton_Left,HidNpadButton_Right};
 int main(void){
  mkdir("sdmc:/switch/FogNX",0777);FILE *log=fopen(LOG_PATH,"w");
- if(log){fprintf(log,"FogNX 0.5.0\nengine=not_integrated\ninput_abi=1\nnetwork=disabled\n");fflush(log);}
+ if(log){fprintf(log,"FogNX 0.5.0\nengine=portable_lab_adapter\ninput_abi=1\nnetwork=disabled\n");fflush(log);}
  Display d={0};if(!display_open(&d,log)){display_close(&d);if(log)fclose(log);return 1;}
  padConfigureInput(1,HidNpadStyleSet_NpadStandard);PadState pad;padInitializeDefault(&pad);
  FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;
+ FogRuntime runtime={0};
+ const FogRuntimeAdapter adapter={FOG_RUNTIME_ABI,sizeof(FogRuntimeAdapter),
+  FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,&lab,
+  lab_runtime_start,lab_runtime_frame,lab_runtime_stop};
+ if(!fog_runtime_start(&runtime,&adapter,
+   FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,FOG_W,FOG_H)){
+  if(log){fprintf(log,"runtime_start=failed\\n");fflush(log);}
+  display_close(&d);if(log)fclose(log);return 1;
+ }
  uint64_t last=armGetSystemTick(),report=last;double hz=(double)armGetSystemTickFreq();bool ok=true;
  while(appletMainLoop()){
 #ifdef FOG_GPU
@@ -87,8 +121,9 @@ int main(void){
  HidAnalogStickState l=padGetStickPos(&pad,0),r=padGetStickPos(&pad,1);
  FogRawPad raw={.lx=l.x,.ly=l.y,.rx=r.x,.ry=r.y,.connected=padIsConnected(&pad)};
  for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)if(held&nx_buttons[i])raw.buttons|=1u<<i;
- fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;fog_lab_step(&lab,&gp,dt);
+ fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;
  FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
+ if(!fog_runtime_frame(&runtime,&engine_input)){ok=false;break;}
  if(!draw_frame(&d,&lab,&gp)){ok=false;break;}
 #ifdef FOG_GPU
  if(!d.vsync)pace_frame(&d,frame_start);
@@ -96,5 +131,5 @@ int main(void){
  frames++;report_frames++;
  if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d input_sequence=%u input_held=0x%04x\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected,engine_input.sequence,engine_input.held);fflush(log);report=now;report_frames=0;}
  }
- display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\n",ok?"normal":"draw_failed",frames,lab.seen);fclose(log);}return ok?0:1;
+ fog_runtime_stop(&runtime);display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\n",ok?"normal":"draw_failed",frames,lab.seen);fclose(log);}return ok?0:1;
 }
