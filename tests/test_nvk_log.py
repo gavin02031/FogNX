@@ -125,7 +125,32 @@ class NVKLogTests(unittest.TestCase):
     def test_rejects_selected_non_nvidia_vendor(self):
         log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de",
                            "selected=Switch NVIDIA vendor=0x1002", 1)
-        self.assertTrue(any("not a non-CPU NVIDIA device" in e for e in verify_text(log)))
+        self.assertTrue(any("not an integrated or discrete NVIDIA GPU" in e for e in verify_text(log)))
+
+
+    def test_rejects_selected_other_device_type(self):
+        log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2",
+                           "selected=Switch NVIDIA vendor=0x10de type=0", 1)
+        self.assertTrue(any("not an integrated or discrete NVIDIA GPU" in e
+                            for e in verify_text(log)))
+
+    def test_rejects_selected_virtual_gpu_type(self):
+        log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2",
+                           "selected=Switch NVIDIA vendor=0x10de type=3", 1)
+        self.assertTrue(any("not an integrated or discrete NVIDIA GPU" in e
+                            for e in verify_text(log)))
+
+    def test_rejects_candidate_other_device_type(self):
+        log = GOOD.replace("candidate=Switch NVIDIA vendor=0x10de type=2",
+                           "candidate=Switch NVIDIA vendor=0x10de type=0", 1)
+        self.assertTrue(any("does not match a reported NVIDIA candidate" in e
+                            for e in verify_text(log)))
+
+    def test_rejects_candidate_virtual_gpu_type(self):
+        log = GOOD.replace("candidate=Switch NVIDIA vendor=0x10de type=2",
+                           "candidate=Switch NVIDIA vendor=0x10de type=3", 1)
+        self.assertTrue(any("does not match a reported NVIDIA candidate" in e
+                            for e in verify_text(log)))
 
     def test_rejects_selected_cpu_device_type(self):
         log = GOOD.replace("selected=Switch NVIDIA vendor=0x10de type=2",
