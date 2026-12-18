@@ -1,18 +1,36 @@
 #include "frame_pacer.h"
+#include <limits.h>
+
+static uint64_t next_interval(FogFramePacer *p,uint64_t frequency){
+ uint64_t interval=frequency/60u;
+ p->interval_remainder+=(uint32_t)(frequency%60u);
+ if(p->interval_remainder>=60u){
+  p->interval_remainder-=60u;
+  interval++;
+ }
+ return interval?interval:1u;
+}
+
 uint32_t fog_frame_pacer_delay_ms(FogFramePacer *p,uint64_t frame_start,
  uint64_t now,uint64_t frequency){
  if(!p||!frequency)return 0;
- uint64_t interval=frequency/60u;
- if(!interval)interval=1;
  if(p->frequency!=frequency||!p->deadline){
   p->frequency=frequency;
-  p->deadline=frame_start+interval;
+  p->interval_remainder=0;
+  uint64_t interval=next_interval(p,frequency);
+  p->deadline=frame_start>UINT64_MAX-interval?now:frame_start+interval;
  }else{
-  p->deadline+=interval;
+  uint64_t interval=next_interval(p,frequency);
+  if(p->deadline>UINT64_MAX-interval){
+   p->deadline=now;
+   p->interval_remainder=0;
+  }else{
+   p->deadline+=interval;
+  }
  }
  if(now>=p->deadline){
   /* Drop missed frames rather than trying to catch up in a burst. */
-  if(now-p->deadline>=interval)p->deadline=now;
+  if(now-p->deadline>=frequency/60u)p->deadline=now;
   return 0;
  }
  uint64_t remaining=p->deadline-now;
