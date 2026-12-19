@@ -9,12 +9,23 @@ static bool valid_input(const FogEngineInput *in) {
     const uint32_t valid_buttons = (1u << 16) - 1u;
     if ((in->held | in->pressed | in->released) & ~valid_buttons)
         return false;
-    for (unsigned i = 0; i < 4; ++i)
+    /* Edge masks describe one coherent sample: a press is held in this
+     * sample, while a release is no longer held. Contradictory edges are
+     * rejected before an engine can observe an impossible controller state. */
+    if ((in->pressed & ~in->held) != 0 ||
+        (in->released & (in->held | in->pressed)) != 0)
+        return false;
+    for (unsigned i = 0; i < 4; ++i) {
         if (!isfinite(in->axes[i]) || in->axes[i] < -1.0f ||
             in->axes[i] > 1.0f) return false;
-    for (unsigned i = 0; i < FOG_INPUT_BUTTONS; ++i)
+        if (!in->connected && in->axes[i] != 0.0f) return false;
+    }
+    for (unsigned i = 0; i < FOG_INPUT_BUTTONS; ++i) {
         if (!isfinite(in->buttons[i]) || in->buttons[i] < 0.0f ||
             in->buttons[i] > 1.0f) return false;
+        if (!in->connected && in->buttons[i] != 0.0f) return false;
+    }
+    if (!in->connected && (in->held || in->pressed)) return false;
     return true;
 }
 
