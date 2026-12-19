@@ -16,8 +16,6 @@ static bool display_open(Display *d,FILE *log){
  if(!d->window)goto fail;
  d->renderer=SDL_CreateRenderer(d->window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
  if(!d->renderer){
-  /* Some Horizon SDL backends expose acceleration but not present-vsync.
-   * Keep the native GPU renderer instead of failing application startup. */
   char vsync_error[256];
   snprintf(vsync_error,sizeof(vsync_error),"%s",SDL_GetError());
   d->renderer=SDL_CreateRenderer(d->window,-1,SDL_RENDERER_ACCELERATED);
@@ -69,18 +67,16 @@ static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
 }
 #define LOG_PATH "sdmc:/switch/FogNX/diagnostics.txt"
 #endif
-/* The first real FogRuntime consumer is the existing, asset-free lab.
- * This exercises the same ABI boundary an authorized engine adapter will use. */
 static bool lab_runtime_start(void *context,uint32_t width,uint32_t height){
  return context!=NULL && width==FOG_W && height==FOG_H;
 }
-static void lab_runtime_frame(void *context,const FogEngineInput *input){
+static bool lab_runtime_frame(void *context,const FogEngineInput *input){
  static const unsigned source_for_standard[16]={
   FOG_A,FOG_B,FOG_X,FOG_Y,FOG_L,FOG_R,FOG_ZL,FOG_ZR,
   FOG_MINUS,FOG_PLUS,FOG_LSTICK,FOG_RSTICK,FOG_UP,FOG_DOWN,FOG_LEFT,FOG_RIGHT
  };
  FogLab *lab=context;FogGamepad pad={0};
- if(!lab||!input)return;
+ if(!lab||!input)return false;
  pad.connected=input->connected!=0;
  for(unsigned i=0;i<16;i++){
   unsigned source=source_for_standard[i];
@@ -91,6 +87,7 @@ static void lab_runtime_frame(void *context,const FogEngineInput *input){
  }
  for(unsigned i=0;i<4;i++)pad.axes[i]=(i&1u)?-input->axes[i]:input->axes[i];
  fog_lab_step(lab,&pad,(float)input->delta_us/1000000.0f);
+ return true;
 }
 static void lab_runtime_stop(void *context){(void)context;}
 static const uint64_t nx_buttons[FOG_BUTTON_COUNT]={

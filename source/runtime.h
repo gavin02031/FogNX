@@ -18,7 +18,8 @@ typedef struct {
     uint32_t capabilities;
     void *context;
     bool (*start)(void *context, uint32_t width, uint32_t height);
-    void (*frame)(void *context, const FogEngineInput *input);
+    /* Return false when the engine cannot complete this frame. */
+    bool (*frame)(void *context, const FogEngineInput *input);
     void (*stop)(void *context);
 } FogRuntimeAdapter;
 

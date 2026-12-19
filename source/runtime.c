@@ -1,7 +1,6 @@
 #include "runtime.h"
 #include <math.h>
 #include <stddef.h>
-#include <string.h>
 
 static bool valid_input(const FogEngineInput *in) {
     if (!in || in->abi_version != FOG_INPUT_ABI ||
@@ -21,8 +20,6 @@ static bool valid_input(const FogEngineInput *in) {
 
 bool fog_runtime_start(FogRuntime *runtime, const FogRuntimeAdapter *adapter,
                        uint32_t required, uint32_t width, uint32_t height) {
-    /* Do not advertise render-target support until the ABI has an actual
-     * render-target callback and lifecycle contract. */
     const uint32_t known = FOG_RUNTIME_CAP_INPUT |
                            FOG_RUNTIME_CAP_FRAME_LIFECYCLE;
     if (!runtime || runtime->started) return false;
@@ -43,8 +40,7 @@ bool fog_runtime_start(FogRuntime *runtime, const FogRuntimeAdapter *adapter,
 bool fog_runtime_frame(FogRuntime *runtime, const FogEngineInput *input) {
     if (!runtime || !runtime->started || !runtime->adapter ||
         !valid_input(input)) return false;
-    runtime->adapter->frame(runtime->adapter->context, input);
-    return true;
+    return runtime->adapter->frame(runtime->adapter->context, input);
 }
 
 void fog_runtime_stop(FogRuntime *runtime) {
