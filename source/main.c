@@ -39,13 +39,22 @@ static void pace_frame(Display *d,Uint64 frame_start){
  if(delay)SDL_Delay(delay);
 }
 static void rect(void *v,int x,int y,int w,int h,uint32_t color){
- Display *d=v;if(!d->frame_open){d->error=1;return;}SDL_Rect r={x,y,w,h};
+ Display *d=v;if(!d->frame_open){d->error=1;return;}
+ if(w<=0||h<=0)return;
+ int64_t right=(int64_t)x+w,bottom=(int64_t)y+h;
+ if(right<=0||bottom<=0||x>=FOG_W||y>=FOG_H)return;
+ int x0=x<0?0:x,y0=y<0?0:y;
+ int x1=right>FOG_W?FOG_W:(int)right,y1=bottom>FOG_H?FOG_H:(int)bottom;
+ SDL_Rect r={x0,y0,x1-x0,y1-y0};
  if(SDL_SetRenderDrawColor(d->renderer,color&255,(color>>8)&255,(color>>16)&255,255)!=0 || SDL_RenderFillRect(d->renderer,&r)!=0)d->error=1;
 }
 static bool display_begin(Display *d){
  if(d->frame_open)return false;
  SDL_Event e;while(SDL_PollEvent(&e))if(e.type==SDL_QUIT)return false;
- d->error=0;d->frame_open=true;return true;
+ d->error=0;
+ /* Backbuffer contents are undefined after present; engines may draw only a subset. */
+ if(SDL_SetRenderDrawColor(d->renderer,0,0,0,255)!=0 || SDL_RenderClear(d->renderer)!=0)return false;
+ d->frame_open=true;return true;
 }
 static bool display_end(Display *d,bool present){
  if(!d->frame_open)return false;
