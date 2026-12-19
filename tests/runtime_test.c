@@ -30,7 +30,7 @@ int main(void){
  assert(fog_runtime_frame(&r,&in)&&p.frames==1&&p.sequence==42);
  /* A press must be held in the same sample; release must not be held. */
  FogEngineInput edge=in;edge.held=1;edge.pressed=1;
- assert(fog_runtime_frame(&r,&edge));
+ assert(fog_runtime_frame(&r,&edge)&&p.frames==2);
  edge=in;edge.pressed=1;
  assert(!fog_runtime_frame(&r,&edge));
  edge=in;edge.held=1;edge.released=1;
@@ -38,16 +38,16 @@ int main(void){
  /* A disconnected controller may emit release edges, but no live state. */
  edge=(FogEngineInput){.abi_version=FOG_INPUT_ABI,.byte_size=sizeof(edge),
   .delta_us=16667,.released=1,.connected=0};
- assert(fog_runtime_frame(&r,&edge));
+ assert(fog_runtime_frame(&r,&edge)&&p.frames==3);
  edge.axes[0]=.01f;
  assert(!fog_runtime_frame(&r,&edge));
  edge.axes[0]=0;edge.buttons[0]=.01f;
  assert(!fog_runtime_frame(&r,&edge));
  p.fail_frame=true;
- assert(!fog_runtime_frame(&r,&in)&&p.frames==5);
+ assert(!fog_runtime_frame(&r,&in)&&p.frames==4);
  p.fail_frame=false;
  FogEngineInput bad=in;bad.byte_size--;
- assert(!fog_runtime_frame(&r,&bad)&&p.frames==5);
+ assert(!fog_runtime_frame(&r,&bad)&&p.frames==4);
  bad=in;bad.axes[1]=2;
  assert(!fog_runtime_frame(&r,&bad));
  bad=in;bad.buttons[16]=NAN;
