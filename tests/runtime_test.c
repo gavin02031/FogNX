@@ -3,9 +3,9 @@
 #include <math.h>
 #include <stdio.h>
 
-typedef struct { unsigned starts, frames, stops; uint32_t width, height, sequence; } Probe;
+typedef struct { unsigned starts, frames, stops; uint32_t width, height, sequence; bool fail_frame; } Probe;
 static bool start(void *ctx,uint32_t w,uint32_t h){Probe*p=ctx;p->starts++;p->width=w;p->height=h;return true;}
-static void frame(void *ctx,const FogEngineInput*in){Probe*p=ctx;p->frames++;p->sequence=in->sequence;}
+static bool frame(void *ctx,const FogEngineInput*in){Probe*p=ctx;p->frames++;p->sequence=in->sequence;return !p->fail_frame;}
 static void stop(void *ctx){((Probe*)ctx)->stops++;}
 
 int main(void){
@@ -15,7 +15,7 @@ int main(void){
  FogRuntime r={0};
  assert(!fog_runtime_start(&r,&a,1u<<2,1280,720));
  assert(!r.started&&!p.starts);
- a.capabilities|=1u<<2; /* Reserved, currently unsupported render capability. */
+ a.capabilities|=1u<<2;
  assert(!fog_runtime_start(&r,&a,0,1280,720));
  assert(!r.started&&!p.starts);
  a.capabilities&=~(1u<<2);
@@ -28,8 +28,11 @@ int main(void){
  FogEngineInput in={.abi_version=FOG_INPUT_ABI,.byte_size=sizeof(in),.sequence=42,.delta_us=16667,.connected=1};
  in.axes[0]=.5f;in.buttons[0]=1;
  assert(fog_runtime_frame(&r,&in)&&p.frames==1&&p.sequence==42);
+ p.fail_frame=true;
+ assert(!fog_runtime_frame(&r,&in)&&p.frames==2);
+ p.fail_frame=false;
  FogEngineInput bad=in;bad.byte_size--;
- assert(!fog_runtime_frame(&r,&bad)&&p.frames==1);
+ assert(!fog_runtime_frame(&r,&bad)&&p.frames==2);
  bad=in;bad.axes[1]=2;
  assert(!fog_runtime_frame(&r,&bad));
  bad=in;bad.buttons[16]=NAN;
@@ -41,5 +44,5 @@ int main(void){
  assert(!fog_runtime_frame(&r,&in));
  a.abi_version++;
  assert(!fog_runtime_start(&r,&a,0,1280,720));
- puts("PASS: runtime ABI negotiation, capability gates, lifecycle, frame validation and idempotent shutdown");
+ puts("PASS: runtime ABI negotiation, capability gates, engine frame failure propagation, validation and shutdown");
 }
