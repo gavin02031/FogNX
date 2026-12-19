@@ -32,7 +32,7 @@ static bool valid_input(const FogEngineInput *in) {
 bool fog_runtime_start(FogRuntime *runtime, const FogRuntimeAdapter *adapter,
                        uint32_t required, uint32_t width, uint32_t height) {
     const uint32_t known = FOG_RUNTIME_CAP_INPUT |
-                           FOG_RUNTIME_CAP_FRAME_LIFECYCLE;
+                           FOG_RUNTIME_CAP_FRAME_LIFECYCLE | FOG_RUNTIME_CAP_RENDER;
     if (!runtime || runtime->started) return false;
     *runtime = (FogRuntime){0};
     if (!adapter || adapter->abi_version != FOG_RUNTIME_ABI ||
@@ -41,6 +41,7 @@ bool fog_runtime_start(FogRuntime *runtime, const FogRuntimeAdapter *adapter,
         (required & ~known) != 0 ||
         (adapter->capabilities & required) != required ||
         !adapter->start || !adapter->frame || !adapter->stop ||
+        ((adapter->capabilities & FOG_RUNTIME_CAP_RENDER) && !adapter->render) ||
         width == 0 || height == 0) return false;
     if (!adapter->start(adapter->context, width, height)) return false;
     runtime->adapter = adapter;
@@ -52,6 +53,12 @@ bool fog_runtime_frame(FogRuntime *runtime, const FogEngineInput *input) {
     if (!runtime || !runtime->started || !runtime->adapter ||
         !valid_input(input)) return false;
     return runtime->adapter->frame(runtime->adapter->context, input);
+}
+
+bool fog_runtime_render(FogRuntime *runtime, FogRuntimeRect rect, void *target) {
+    if (!runtime || !runtime->started || !runtime->adapter || !rect ||
+        !(runtime->adapter->capabilities & FOG_RUNTIME_CAP_RENDER)) return false;
+    return runtime->adapter->render(runtime->adapter->context, rect, target);
 }
 
 void fog_runtime_stop(FogRuntime *runtime) {

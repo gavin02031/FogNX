@@ -80,10 +80,15 @@ static bool display_end(Display *d,bool present){
 }
 #define LOG_PATH "sdmc:/switch/FogNX/diagnostics.txt"
 #endif
-static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
+typedef struct { FogLab *lab; const FogGamepad *pad; } LabContext;
+static bool lab_runtime_render(void *context,FogRuntimeRect draw,void *target){
+ LabContext *ctx=context;
+ fog_lab_draw(ctx->lab,ctx->pad,draw,target);return true;
+}
+static bool draw_frame(Display *d,FogRuntime *runtime){
  if(!display_begin(d))return false;
- fog_lab_draw(lab,gp,rect,d);
- return display_end(d,true);
+ bool rendered=fog_runtime_render(runtime,rect,d);
+ return display_end(d,rendered) && rendered;
 }
 static bool lab_runtime_start(void *context,uint32_t width,uint32_t height){
  return context!=NULL && width==FOG_W && height==FOG_H;
@@ -93,7 +98,7 @@ static bool lab_runtime_frame(void *context,const FogEngineInput *input){
   FOG_A,FOG_B,FOG_X,FOG_Y,FOG_L,FOG_R,FOG_ZL,FOG_ZR,
   FOG_MINUS,FOG_PLUS,FOG_LSTICK,FOG_RSTICK,FOG_UP,FOG_DOWN,FOG_LEFT,FOG_RIGHT
  };
- FogLab *lab=context;FogGamepad pad={0};
+ LabContext *ctx=context;FogLab *lab=ctx?ctx->lab:NULL;FogGamepad pad={0};
  if(!lab||!input)return false;
  pad.connected=input->connected!=0;
  for(unsigned i=0;i<16;i++){
@@ -116,12 +121,12 @@ int main(void){
  Display d={0};if(!display_open(&d,log)){display_close(&d);if(log)fclose(log);return 1;}
  padConfigureInput(1,HidNpadStyleSet_NpadStandard);PadState pad;padInitializeDefault(&pad);
  FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;
- FogRuntime runtime={0};
+ FogRuntime runtime={0};LabContext ctx={&lab,&gp};
  const FogRuntimeAdapter adapter={FOG_RUNTIME_ABI,sizeof(FogRuntimeAdapter),
-  FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,&lab,
-  lab_runtime_start,lab_runtime_frame,lab_runtime_stop};
+  FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE|FOG_RUNTIME_CAP_RENDER,&ctx,
+  lab_runtime_start,lab_runtime_frame,lab_runtime_stop,lab_runtime_render};
  if(!fog_runtime_start(&runtime,&adapter,
-   FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,FOG_W,FOG_H)){
+   FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE|FOG_RUNTIME_CAP_RENDER,FOG_W,FOG_H)){
   if(log){fprintf(log,"runtime_start=failed\n");fflush(log);}
   display_close(&d);if(log)fclose(log);return 1;
  }
@@ -139,7 +144,7 @@ int main(void){
  fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;
  FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
  if(!fog_runtime_frame(&runtime,&engine_input)){ok=false;exit_reason="runtime_frame_failed";break;}
- if(!draw_frame(&d,&lab,&gp)){ok=false;exit_reason="display_frame_failed";break;}
+ if(!draw_frame(&d,&runtime)){ok=false;exit_reason="display_frame_failed";break;}
 #ifdef FOG_GPU
  if(!d.vsync)pace_frame(&d,frame_start);
 #endif
