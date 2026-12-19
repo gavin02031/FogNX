@@ -107,7 +107,7 @@ int main(void){
   lab_runtime_start,lab_runtime_frame,lab_runtime_stop};
  if(!fog_runtime_start(&runtime,&adapter,
    FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,FOG_W,FOG_H)){
-  if(log){fprintf(log,"runtime_start=failed\\n");fflush(log);}
+  if(log){fprintf(log,"runtime_start=failed\n");fflush(log);}
   display_close(&d);if(log)fclose(log);return 1;
  }
  uint64_t last=armGetSystemTick(),report=last;double hz=(double)armGetSystemTickFreq();bool ok=true;const char *exit_reason="normal";
