@@ -16,22 +16,20 @@ static bool display_open(Display *d,FILE *log){
  if(!d->window)goto fail;
  d->renderer=SDL_CreateRenderer(d->window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
  if(!d->renderer){
-  /* Some Horizon SDL backends expose acceleration but not present-vsync.
-   * Keep the native GPU renderer instead of failing application startup. */
   char vsync_error[256];
   snprintf(vsync_error,sizeof(vsync_error),"%s",SDL_GetError());
   d->renderer=SDL_CreateRenderer(d->window,-1,SDL_RENDERER_ACCELERATED);
-  if(log){fprintf(log,"vsync_renderer_fallback=%s\n",vsync_error);fflush(log);}
+  if(log){fprintf(log,"vsync_renderer_fallback=%s\\n",vsync_error);fflush(log);}
  }
  if(!d->renderer)goto fail;
  SDL_RendererInfo info={0};
  if(SDL_GetRendererInfo(d->renderer,&info)!=0 || !(info.flags&SDL_RENDERER_ACCELERATED))goto fail;
  if(SDL_RenderSetLogicalSize(d->renderer,FOG_W,FOG_H)!=0)goto fail;
  d->vsync=(info.flags&SDL_RENDERER_PRESENTVSYNC)!=0;
- if(log){fprintf(log,"renderer=%s flags=0x%x vsync_requested=1 vsync_selected=%d frame_cap=%s max_texture=%dx%d\n",info.name,(unsigned)info.flags,d->vsync?1:0,d->vsync?"display":"60",info.max_texture_width,info.max_texture_height);fflush(log);}
+ if(log){fprintf(log,"renderer=%s flags=0x%x vsync_requested=1 vsync_selected=%d frame_cap=%s max_texture=%dx%d\\n",info.name,(unsigned)info.flags,d->vsync?1:0,d->vsync?"display":"60",info.max_texture_width,info.max_texture_height);fflush(log);}
  return true;
 fail:
- if(log){fprintf(log,"gpu_init_failed=%s\n",SDL_GetError());fflush(log);}
+ if(log){fprintf(log,"gpu_init_failed=%s\\n",SDL_GetError());fflush(log);}
  return false;
 }
 static void display_close(Display *d){if(d->renderer)SDL_DestroyRenderer(d->renderer);if(d->window)SDL_DestroyWindow(d->window);SDL_Quit();}
@@ -54,7 +52,7 @@ typedef struct {Framebuffer fb;bool created;uint32_t *pixels;size_t stride;} Dis
 static bool display_open(Display *d,FILE *log){
  Result rc=framebufferCreate(&d->fb,nwindowGetDefault(),FOG_W,FOG_H,PIXEL_FORMAT_RGBA_8888,2);
  d->created=R_SUCCEEDED(rc);if(d->created)rc=framebufferMakeLinear(&d->fb);
- if(log){fprintf(log,"framebuffer_result=0x%08x\n",(unsigned)rc);fflush(log);}
+ if(log){fprintf(log,"framebuffer_result=0x%08x\\n",(unsigned)rc);fflush(log);}
  return R_SUCCEEDED(rc);
 }
 static void display_close(Display *d){if(d->created)framebufferClose(&d->fb);}
@@ -69,18 +67,16 @@ static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
 }
 #define LOG_PATH "sdmc:/switch/FogNX/diagnostics.txt"
 #endif
-/* The first real FogRuntime consumer is the existing, asset-free lab.
- * This exercises the same ABI boundary an authorized engine adapter will use. */
 static bool lab_runtime_start(void *context,uint32_t width,uint32_t height){
  return context!=NULL && width==FOG_W && height==FOG_H;
 }
-static void lab_runtime_frame(void *context,const FogEngineInput *input){
+static bool lab_runtime_frame(void *context,const FogEngineInput *input){
  static const unsigned source_for_standard[16]={
   FOG_A,FOG_B,FOG_X,FOG_Y,FOG_L,FOG_R,FOG_ZL,FOG_ZR,
   FOG_MINUS,FOG_PLUS,FOG_LSTICK,FOG_RSTICK,FOG_UP,FOG_DOWN,FOG_LEFT,FOG_RIGHT
  };
  FogLab *lab=context;FogGamepad pad={0};
- if(!lab||!input)return;
+ if(!lab||!input)return false;
  pad.connected=input->connected!=0;
  for(unsigned i=0;i<16;i++){
   unsigned source=source_for_standard[i];
@@ -91,13 +87,14 @@ static void lab_runtime_frame(void *context,const FogEngineInput *input){
  }
  for(unsigned i=0;i<4;i++)pad.axes[i]=(i&1u)?-input->axes[i]:input->axes[i];
  fog_lab_step(lab,&pad,(float)input->delta_us/1000000.0f);
+ return true;
 }
 static void lab_runtime_stop(void *context){(void)context;}
 static const uint64_t nx_buttons[FOG_BUTTON_COUNT]={
  HidNpadButton_B,HidNpadButton_A,HidNpadButton_Y,HidNpadButton_X,HidNpadButton_L,HidNpadButton_R,HidNpadButton_ZL,HidNpadButton_ZR,HidNpadButton_Minus,HidNpadButton_Plus,HidNpadButton_StickL,HidNpadButton_StickR,HidNpadButton_Up,HidNpadButton_Down,HidNpadButton_Left,HidNpadButton_Right};
 int main(void){
  mkdir("sdmc:/switch/FogNX",0777);FILE *log=fopen(LOG_PATH,"w");
- if(log){fprintf(log,"FogNX 0.5.0\nengine=portable_lab_adapter\ninput_abi=1\nnetwork=disabled\n");fflush(log);}
+ if(log){fprintf(log,"FogNX 0.5.0\\nengine=portable_lab_adapter\\ninput_abi=1\\nnetwork=disabled\\n");fflush(log);}
  Display d={0};if(!display_open(&d,log)){display_close(&d);if(log)fclose(log);return 1;}
  padConfigureInput(1,HidNpadStyleSet_NpadStandard);PadState pad;padInitializeDefault(&pad);
  FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;
@@ -107,7 +104,7 @@ int main(void){
   lab_runtime_start,lab_runtime_frame,lab_runtime_stop};
  if(!fog_runtime_start(&runtime,&adapter,
    FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE,FOG_W,FOG_H)){
-  if(log){fprintf(log,"runtime_start=failed\n");fflush(log);}
+  if(log){fprintf(log,"runtime_start=failed\\n");fflush(log);}
   display_close(&d);if(log)fclose(log);return 1;
  }
  uint64_t last=armGetSystemTick(),report=last;double hz=(double)armGetSystemTickFreq();bool ok=true;const char *exit_reason="normal";
@@ -129,7 +126,7 @@ int main(void){
  if(!d.vsync)pace_frame(&d,frame_start);
 #endif
  frames++;report_frames++;
- if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d input_sequence=%u input_held=0x%04x\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected,engine_input.sequence,engine_input.held);fflush(log);report=now;report_frames=0;}
+ if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d input_sequence=%u input_held=0x%04x\\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected,engine_input.sequence,engine_input.held);fflush(log);report=now;report_frames=0;}
  }
- fog_runtime_stop(&runtime);display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\n",exit_reason,frames,lab.seen);fclose(log);}return ok?0:1;
+ fog_runtime_stop(&runtime);display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\\n",exit_reason,frames,lab.seen);fclose(log);}return ok?0:1;
 }
