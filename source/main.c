@@ -64,7 +64,10 @@ static bool display_open(Display *d,FILE *log){
 }
 static void display_close(Display *d){if(d->created)framebufferClose(&d->fb);}
 static void rect(void *v,int x,int y,int w,int h,uint32_t c){
- Display *d=v;if(!d->pixels)return;int x0=x<0?0:x,y0=y<0?0:y,x1=x+w>FOG_W?FOG_W:x+w,y1=y+h>FOG_H?FOG_H:y+h;
+ Display *d=v;if(!d->pixels)return;if(w<=0||h<=0)return;
+ int64_t right=(int64_t)x+w,bottom=(int64_t)y+h;
+ if(right<=0||bottom<=0||x>=FOG_W||y>=FOG_H)return;
+ int x0=x<0?0:x,y0=y<0?0:y,x1=right>FOG_W?FOG_W:(int)right,y1=bottom>FOG_H?FOG_H:(int)bottom;
  for(int j=y0;j<y1;j++)for(int i=x0;i<x1;i++)d->pixels[(size_t)j*d->stride+i]=c;
 }
 static bool display_begin(Display *d){
@@ -80,10 +83,10 @@ static bool display_end(Display *d,bool present){
 }
 #define LOG_PATH "sdmc:/switch/FogNX/diagnostics.txt"
 #endif
-typedef struct { FogLab *lab; const FogGamepad *pad; } LabContext;
+typedef struct { FogLab *lab; FogGamepad pad; } LabContext;
 static bool lab_runtime_render(void *context,FogRuntimeRect draw,void *target){
  LabContext *ctx=context;
- fog_lab_draw(ctx->lab,ctx->pad,draw,target);return true;
+ fog_lab_draw(ctx->lab,&ctx->pad,draw,target);return true;
 }
 static bool draw_frame(Display *d,FogRuntime *runtime){
  if(!display_begin(d))return false;
@@ -109,7 +112,8 @@ static bool lab_runtime_frame(void *context,const FogEngineInput *input){
   if(input->released&(1u<<i))pad.released|=1u<<source;
  }
  for(unsigned i=0;i<4;i++)pad.axes[i]=(i&1u)?-input->axes[i]:input->axes[i];
- fog_lab_step(lab,&pad,(float)input->delta_us/1000000.0f);
+ ctx->pad=pad;
+ fog_lab_step(lab,&ctx->pad,(float)input->delta_us/1000000.0f);
  return true;
 }
 static void lab_runtime_stop(void *context){(void)context;}
@@ -121,7 +125,7 @@ int main(void){
  Display d={0};if(!display_open(&d,log)){display_close(&d);if(log)fclose(log);return 1;}
  padConfigureInput(1,HidNpadStyleSet_NpadStandard);PadState pad;padInitializeDefault(&pad);
  FogLab lab;fog_lab_init(&lab);FogGamepad gp;uint32_t previous=0;unsigned frames=0,report_frames=0;
- FogRuntime runtime={0};LabContext ctx={&lab,&gp};
+ FogRuntime runtime={0};LabContext ctx={.lab=&lab};
  const FogRuntimeAdapter adapter={FOG_RUNTIME_ABI,sizeof(FogRuntimeAdapter),
   FOG_RUNTIME_CAP_INPUT|FOG_RUNTIME_CAP_FRAME_LIFECYCLE|FOG_RUNTIME_CAP_RENDER,&ctx,
   lab_runtime_start,lab_runtime_frame,lab_runtime_stop,lab_runtime_render};
