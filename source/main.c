@@ -8,7 +8,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "frame_pacer.h"
-typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;bool vsync;FogFramePacer pacer;} Display;
+typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;bool frame_open;bool vsync;FogFramePacer pacer;} Display;
 static bool display_open(Display *d,FILE *log){
  SDL_SetMainReady();
  if(SDL_Init(SDL_INIT_VIDEO)!=0)goto fail;
@@ -39,12 +39,19 @@ static void pace_frame(Display *d,Uint64 frame_start){
  if(delay)SDL_Delay(delay);
 }
 static void rect(void *v,int x,int y,int w,int h,uint32_t color){
- Display *d=v;SDL_Rect r={x,y,w,h};
+ Display *d=v;if(!d->frame_open){d->error=1;return;}SDL_Rect r={x,y,w,h};
  if(SDL_SetRenderDrawColor(d->renderer,color&255,(color>>8)&255,(color>>16)&255,255)!=0 || SDL_RenderFillRect(d->renderer,&r)!=0)d->error=1;
 }
-static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
+static bool display_begin(Display *d){
+ if(d->frame_open)return false;
  SDL_Event e;while(SDL_PollEvent(&e))if(e.type==SDL_QUIT)return false;
- d->error=0;fog_lab_draw(lab,gp,rect,d);if(d->error)return false;SDL_RenderPresent(d->renderer);return true;
+ d->error=0;d->frame_open=true;return true;
+}
+static bool display_end(Display *d,bool present){
+ if(!d->frame_open)return false;
+ d->frame_open=false;
+ if(!present||d->error)return false;
+ SDL_RenderPresent(d->renderer);return true;
 }
 #define LOG_PATH "sdmc:/switch/FogNX/gpu-diagnostics.txt"
 #else
@@ -57,16 +64,27 @@ static bool display_open(Display *d,FILE *log){
 }
 static void display_close(Display *d){if(d->created)framebufferClose(&d->fb);}
 static void rect(void *v,int x,int y,int w,int h,uint32_t c){
- Display *d=v;int x0=x<0?0:x,y0=y<0?0:y,x1=x+w>FOG_W?FOG_W:x+w,y1=y+h>FOG_H?FOG_H:y+h;
+ Display *d=v;if(!d->pixels)return;int x0=x<0?0:x,y0=y<0?0:y,x1=x+w>FOG_W?FOG_W:x+w,y1=y+h>FOG_H?FOG_H:y+h;
  for(int j=y0;j<y1;j++)for(int i=x0;i<x1;i++)d->pixels[(size_t)j*d->stride+i]=c;
 }
-static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
+static bool display_begin(Display *d){
+ if(d->pixels)return false;
  u32 stride=0;d->pixels=framebufferBegin(&d->fb,&stride);d->stride=stride/sizeof(uint32_t);
- if(!d->pixels || d->stride<FOG_W){if(d->pixels)framebufferEnd(&d->fb);return false;}
- fog_lab_draw(lab,gp,rect,d);framebufferEnd(&d->fb);return true;
+ if(!d->pixels || d->stride<FOG_W || stride%sizeof(uint32_t)){if(d->pixels)framebufferEnd(&d->fb);d->pixels=NULL;d->stride=0;return false;}
+ return true;
+}
+static bool display_end(Display *d,bool present){
+ if(!d->pixels)return false;
+ framebufferEnd(&d->fb);d->pixels=NULL;d->stride=0;
+ return present;
 }
 #define LOG_PATH "sdmc:/switch/FogNX/diagnostics.txt"
 #endif
+static bool draw_frame(Display *d,const FogLab *lab,const FogGamepad *gp){
+ if(!display_begin(d))return false;
+ fog_lab_draw(lab,gp,rect,d);
+ return display_end(d,true);
+}
 static bool lab_runtime_start(void *context,uint32_t width,uint32_t height){
  return context!=NULL && width==FOG_W && height==FOG_H;
 }
