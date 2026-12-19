@@ -110,7 +110,7 @@ int main(void){
   if(log){fprintf(log,"runtime_start=failed\\n");fflush(log);}
   display_close(&d);if(log)fclose(log);return 1;
  }
- uint64_t last=armGetSystemTick(),report=last;double hz=(double)armGetSystemTickFreq();bool ok=true;
+ uint64_t last=armGetSystemTick(),report=last;double hz=(double)armGetSystemTickFreq();bool ok=true;const char *exit_reason="normal";
  while(appletMainLoop()){
 #ifdef FOG_GPU
  Uint64 frame_start=SDL_GetPerformanceCounter();
@@ -123,8 +123,8 @@ int main(void){
  for(unsigned i=0;i<FOG_BUTTON_COUNT;i++)if(held&nx_buttons[i])raw.buttons|=1u<<i;
  fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;
  FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
- if(!fog_runtime_frame(&runtime,&engine_input)){ok=false;break;}
- if(!draw_frame(&d,&lab,&gp)){ok=false;break;}
+ if(!fog_runtime_frame(&runtime,&engine_input)){ok=false;exit_reason="runtime_frame_failed";break;}
+ if(!draw_frame(&d,&lab,&gp)){ok=false;exit_reason="display_frame_failed";break;}
 #ifdef FOG_GPU
  if(!d.vsync)pace_frame(&d,frame_start);
 #endif
