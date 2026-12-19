@@ -131,5 +131,5 @@ int main(void){
  frames++;report_frames++;
  if(log&&(now-report)/hz>=5.0){fprintf(log,"present_loop_fps=%.2f seen=0x%04x deadzone=%.2f connected=%d input_sequence=%u input_held=0x%04x\n",report_frames*hz/(now-report),lab.seen,lab.deadzone,gp.connected,engine_input.sequence,engine_input.held);fflush(log);report=now;report_frames=0;}
  }
- fog_runtime_stop(&runtime);display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\n",ok?"normal":"draw_failed",frames,lab.seen);fclose(log);}return ok?0:1;
+ fog_runtime_stop(&runtime);display_close(&d);if(log){fprintf(log,"exit=%s frames=%u seen=0x%04x\n",exit_reason,frames,lab.seen);fclose(log);}return ok?0:1;
 }
