@@ -83,6 +83,8 @@ static bool display_begin(Display *d){
  if(d->pixels)return false;
  u32 stride=0;d->pixels=framebufferBegin(&d->fb,&stride);d->stride=stride/sizeof(uint32_t);
  if(!d->pixels || d->stride<FOG_W || stride%sizeof(uint32_t)){if(d->pixels)framebufferEnd(&d->fb);d->pixels=NULL;d->stride=0;return false;}
+ /* A newly acquired buffer may contain an older frame. Match GPU clear semantics. */
+ for(size_t y=0;y<FOG_H;y++)for(size_t x=0;x<FOG_W;x++)d->pixels[y*d->stride+x]=0xff000000u;
  return true;
 }
 static bool display_end(Display *d,bool present){
