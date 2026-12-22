@@ -89,6 +89,11 @@ static bool display_begin(Display *d){
 }
 static bool display_end(Display *d,bool present){
  if(!d->pixels)return false;
+ /* libnx requires ending every acquired buffer. On render failure, present
+  * a clean black frame rather than exposing partially rendered engine data. */
+ if(!present){
+  for(size_t y=0;y<FOG_H;y++)for(size_t x=0;x<FOG_W;x++)d->pixels[y*d->stride+x]=0xff000000u;
+ }
  framebufferEnd(&d->fb);d->pixels=NULL;d->stride=0;
  return present;
 }
