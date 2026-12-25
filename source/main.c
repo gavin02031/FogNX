@@ -8,7 +8,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "frame_pacer.h"
-typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;bool frame_open;bool vsync;FogFramePacer pacer;} Display;
+typedef struct {SDL_Window *window;SDL_Renderer *renderer;int error;bool frame_open;bool vsync;bool quit_requested;FogFramePacer pacer;} Display;
 static bool display_open(Display *d,FILE *log){
  SDL_SetMainReady();
  if(SDL_Init(SDL_INIT_VIDEO)!=0)goto fail;
@@ -50,7 +50,7 @@ static void rect(void *v,int x,int y,int w,int h,uint32_t color){
 }
 static bool display_begin(Display *d){
  if(d->frame_open)return false;
- SDL_Event e;while(SDL_PollEvent(&e))if(e.type==SDL_QUIT)return false;
+ SDL_Event e;while(SDL_PollEvent(&e))if(e.type==SDL_QUIT){d->quit_requested=true;return false;}
  d->error=0;
  /* Backbuffer contents are undefined after present; engines may draw only a subset. */
  if(SDL_SetRenderDrawColor(d->renderer,0,0,0,255)!=0 || SDL_RenderClear(d->renderer)!=0)return false;
@@ -164,7 +164,12 @@ int main(void){
  fog_map_pad(&raw,previous,lab.deadzone,&gp);previous=raw.connected?raw.buttons:0;
  FogEngineInput engine_input;fog_engine_input(&engine_input,&gp,frames,dt);
  if(!fog_runtime_frame(&runtime,&engine_input)){ok=false;exit_reason="runtime_frame_failed";break;}
- if(!draw_frame(&d,&runtime)){ok=false;exit_reason="display_frame_failed";break;}
+ if(!draw_frame(&d,&runtime)){
+#ifdef FOG_GPU
+  if(d.quit_requested){exit_reason="window_quit";break;}
+#endif
+  ok=false;exit_reason="display_frame_failed";break;
+ }
 #ifdef FOG_GPU
  if(!d.vsync)pace_frame(&d,frame_start);
 #endif
